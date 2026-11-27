@@ -360,6 +360,98 @@ export interface MonthClosure {
   closedAt: string;
 }
 
+// ---------- Mantenimientos CEDI ----------
+
+export type AssetCategory =
+  | 'MONTACARGAS'
+  | 'ESTIBADOR'
+  | 'CUARTO_FRIO'
+  | 'BASCULA'
+  | 'MUELLE'
+  | 'INFRAESTRUCTURA'
+  | 'OTRO';
+
+export type MaintenanceType = 'PREVENTIVE' | 'CORRECTIVE';
+export type MaintenanceStatus = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+
+export interface AssetRef {
+  id: string;
+  code: string;
+  name: string;
+  category: AssetCategory;
+  location?: string | null;
+  horometer?: string | null;
+}
+
+export interface Asset extends AssetRef {
+  brand?: string | null;
+  model?: string | null;
+  serial?: string | null;
+  notes?: string | null;
+  isActive: boolean;
+  _count?: { maintenances: number };
+  nextMaintenance?: { id: string; code: string; scheduledDate?: string | null; type: MaintenanceType } | null;
+  totalSpent?: number;
+  maintenances?: Maintenance[];
+}
+
+export interface MaintenancePart {
+  id: string;
+  name: string;
+  quantity: string;
+  unitPrice: string;
+}
+
+export interface Maintenance {
+  id: string;
+  code: string;
+  assetId: string;
+  type: MaintenanceType;
+  status: MaintenanceStatus;
+  scheduledDate?: string | null;
+  completedDate?: string | null;
+  atHours?: string | null;
+  nextServiceDate?: string | null;
+  nextServiceHours?: string | null;
+  description: string;
+  providerName?: string | null;
+  laborCost: string;
+  notes?: string | null;
+  asset?: AssetRef;
+  parts: MaintenancePart[];
+  photos: Photo[];
+  totalCost: number;
+  createdAt: string;
+  _count?: { photos: number };
+}
+
+export interface MaintenanceAlerts {
+  overdue: Maintenance[];
+  upcoming: Maintenance[];
+}
+
+export const ASSET_CATEGORY_LABELS: Record<AssetCategory, string> = {
+  MONTACARGAS: 'Montacargas',
+  ESTIBADOR: 'Estibador',
+  CUARTO_FRIO: 'Cuarto frío',
+  BASCULA: 'Báscula',
+  MUELLE: 'Muelle',
+  INFRAESTRUCTURA: 'Infraestructura',
+  OTRO: 'Otro',
+};
+
+export const MAINTENANCE_TYPE_LABELS: Record<MaintenanceType, string> = {
+  PREVENTIVE: 'Preventivo',
+  CORRECTIVE: 'Correctivo',
+};
+
+export const MAINTENANCE_STATUS_LABELS: Record<MaintenanceStatus, string> = {
+  SCHEDULED: 'Programado',
+  IN_PROGRESS: 'En ejecución',
+  COMPLETED: 'Completado',
+  CANCELLED: 'Anulado',
+};
+
 export const EXTRA_KIND_LABELS: Record<StorageExtraKind, string> = {
   CARGUE_DESCARGUE: 'Cargue / descargue',
   NIVELACION: 'Nivelación de temperatura',

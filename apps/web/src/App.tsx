@@ -19,6 +19,9 @@ import { StorageDailyPage } from './pages/StorageDaily';
 import { StorageOccupancyPage } from './pages/StorageOccupancy';
 import { StorageMonthlyPage } from './pages/StorageMonthly';
 import { StorageBillingPage } from './pages/StorageBilling';
+import { MaintenancesPage } from './pages/Maintenances';
+import { MaintenanceDetailPage } from './pages/MaintenanceDetail';
+import { AssetsPage } from './pages/Assets';
 import { StorageRatesPage } from './pages/StorageRates';
 import { MorePage } from './pages/More';
 import { ProtectedLayout } from './components/ProtectedLayout';
@@ -63,6 +66,9 @@ export default function App() {
         <Route path="/storage/monthly" element={<StorageMonthlyPage />} />
         <Route path="/storage/billing" element={<StorageBillingPage />} />
         <Route path="/storage/rates" element={<StorageRatesPage />} />
+        <Route path="/maintenance" element={<MaintenancesPage />} />
+        <Route path="/maintenance/assets" element={<AssetsPage />} />
+        <Route path="/maintenance/:id" element={<MaintenanceDetailPage />} />
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/products" element={<ProductsPage />} />
         <Route path="/settings" element={<SettingsPage />} />

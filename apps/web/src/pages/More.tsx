@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
   Users as UsersIcon,
   Warehouse,
+  Wrench,
 } from 'lucide-react';
 import { useAuthStore } from '../lib/auth-store';
 import { PageHeader } from '../components/PageHeader';
@@ -19,6 +20,7 @@ export function MorePage() {
 
   const items = [
     { to: '/storage', label: 'Almacenaje', icon: Warehouse },
+    { to: '/maintenance', label: 'Mantenimiento', icon: Wrench },
     { to: '/inventory', label: 'Inventario', icon: Boxes },
     { to: '/adjustments', label: 'Ajustes (AJ)', icon: SlidersHorizontal },
     { to: '/customers', label: 'Clientes', icon: Building2 },

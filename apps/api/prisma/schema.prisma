@@ -565,6 +565,102 @@ model CrossDockDispatch {
 }
 
 // ============================================================
+// Mantenimientos del CEDI: equipos (montacargas, cuartos fríos,
+// básculas...) y sus mantenimientos preventivos/correctivos.
+// ============================================================
+
+enum AssetCategory {
+  MONTACARGAS
+  ESTIBADOR
+  CUARTO_FRIO
+  BASCULA
+  MUELLE
+  INFRAESTRUCTURA
+  OTRO
+}
+
+model Asset {
+  id       String        @id @default(cuid())
+  code     String        @unique // EQ-0001
+  name     String // ej. "Montacargas Toyota 2.5T"
+  category AssetCategory
+  brand    String?
+  model    String?
+  serial   String?
+  // Horómetro actual (montacargas/estibadores eléctricos — horas de uso)
+  horometer Decimal?     @db.Decimal(10, 1)
+  location  String? // ej. "Cuarto congelado 1", "Patio de maniobras"
+  notes     String?
+  isActive  Boolean      @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  maintenances Maintenance[]
+
+  @@index([category])
+}
+
+enum MaintenanceType {
+  PREVENTIVE
+  CORRECTIVE
+}
+
+enum MaintenanceStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Maintenance {
+  id      String            @id @default(cuid())
+  code    String            @unique // MT-0001
+  assetId String
+  type    MaintenanceType
+  status  MaintenanceStatus @default(SCHEDULED)
+
+  scheduledDate DateTime?
+  completedDate DateTime?
+  atHours       Decimal?  @db.Decimal(10, 1) // horómetro al ejecutar
+
+  // Próximo servicio: al completar, si se define, Tower crea el
+  // mantenimiento programado siguiente automáticamente.
+  nextServiceDate  DateTime?
+  nextServiceHours Decimal?  @db.Decimal(10, 1)
+
+  description  String
+  providerName String? // taller/técnico — texto libre
+  laborCost    Decimal @default(0) @db.Decimal(12, 2)
+  notes        String?
+  createdById  String?
+
+  asset  Asset             @relation(fields: [assetId], references: [id])
+  parts  MaintenancePart[]
+  photos Photo[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([assetId])
+  @@index([status])
+  @@index([scheduledDate])
+}
+
+model MaintenancePart {
+  id            String  @id @default(cuid())
+  maintenanceId String
+  name          String
+  quantity      Decimal @default(1) @db.Decimal(10, 2)
+  unitPrice     Decimal @default(0) @db.Decimal(12, 2)
+  createdAt     DateTime @default(now())
+
+  maintenance Maintenance @relation(fields: [maintenanceId], references: [id], onDelete: Cascade)
+
+  @@index([maintenanceId])
+}
+
+// ============================================================
 // Fotos (soportes): key del StorageService (local/GCS)
 // ============================================================
 
@@ -575,6 +671,7 @@ model Photo {
   dispatchId          String?
   crossDockReceiptId  String?
   crossDockDispatchId String?
+  maintenanceId       String?
   createdById         String?
   createdAt           DateTime @default(now())
 
@@ -582,9 +679,11 @@ model Photo {
   dispatch          Dispatch?          @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
   crossDockReceipt  CrossDockReceipt?  @relation(fields: [crossDockReceiptId], references: [id], onDelete: Cascade)
   crossDockDispatch CrossDockDispatch? @relation(fields: [crossDockDispatchId], references: [id], onDelete: Cascade)
+  maintenance       Maintenance?       @relation(fields: [maintenanceId], references: [id], onDelete: Cascade)
 
   @@index([receiptId])
   @@index([dispatchId])
   @@index([crossDockReceiptId])
   @@index([crossDockDispatchId])
+  @@index([maintenanceId])
 }
