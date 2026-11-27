@@ -597,6 +597,7 @@ model Asset {
   updatedAt DateTime @updatedAt
 
   maintenances Maintenance[]
+  preOpChecks  PreOpCheck[]
 
   @@index([category])
 }
@@ -647,6 +648,60 @@ model Maintenance {
   @@index([scheduledDate])
 }
 
+// ---------- Chequeo preoperativo (OSHA 1910.178(q): diario/por turno) ----------
+
+enum CheckItemResult {
+  OK
+  FAIL
+  NA
+}
+
+enum CheckStatus {
+  APTO
+  NO_APTO
+}
+
+model PreOpCheck {
+  id        String      @id @default(cuid())
+  code      String      @unique // CH-0001
+  assetId   String
+  checkedAt DateTime    @default(now())
+  status    CheckStatus
+
+  horometer  Decimal? @db.Decimal(10, 1)
+  batteryPct Int? // nivel de carga de la batería (%)
+  errorCodes String? // códigos que marca el display
+  notes      String?
+
+  operatorName  String // quién hizo el chequeo (snapshot)
+  createdById   String?
+  maintenanceId String? // correctivo creado a partir de este chequeo
+
+  asset  Asset            @relation(fields: [assetId], references: [id])
+  items  PreOpCheckItem[]
+  photos Photo[]
+
+  createdAt DateTime @default(now())
+
+  @@index([assetId, checkedAt])
+  @@index([status])
+}
+
+model PreOpCheckItem {
+  id          String          @id @default(cuid())
+  checkId     String
+  key         String // identificador estable del ítem de la plantilla
+  group       String // "Inspección visual (apagado)" / "Prueba operacional (encendido)"
+  label       String // snapshot del texto del ítem
+  result      CheckItemResult
+  observation String?
+  order       Int
+
+  check PreOpCheck @relation(fields: [checkId], references: [id], onDelete: Cascade)
+
+  @@index([checkId])
+}
+
 model MaintenancePart {
   id            String  @id @default(cuid())
   maintenanceId String
@@ -672,6 +727,7 @@ model Photo {
   crossDockReceiptId  String?
   crossDockDispatchId String?
   maintenanceId       String?
+  preOpCheckId        String?
   createdById         String?
   createdAt           DateTime @default(now())
 
@@ -680,10 +736,12 @@ model Photo {
   crossDockReceipt  CrossDockReceipt?  @relation(fields: [crossDockReceiptId], references: [id], onDelete: Cascade)
   crossDockDispatch CrossDockDispatch? @relation(fields: [crossDockDispatchId], references: [id], onDelete: Cascade)
   maintenance       Maintenance?       @relation(fields: [maintenanceId], references: [id], onDelete: Cascade)
+  preOpCheck        PreOpCheck?        @relation(fields: [preOpCheckId], references: [id], onDelete: Cascade)
 
   @@index([receiptId])
   @@index([dispatchId])
   @@index([crossDockReceiptId])
   @@index([crossDockDispatchId])
   @@index([maintenanceId])
+  @@index([preOpCheckId])
 }

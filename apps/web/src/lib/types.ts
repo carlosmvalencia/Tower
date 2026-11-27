@@ -430,6 +430,45 @@ export interface MaintenanceAlerts {
   upcoming: Maintenance[];
 }
 
+// ---------- Chequeo preoperativo ----------
+
+export type CheckItemResult = 'OK' | 'FAIL' | 'NA';
+export type CheckStatus = 'APTO' | 'NO_APTO';
+
+export interface PreOpTemplateItem {
+  key: string;
+  group: string;
+  label: string;
+}
+
+export interface PreOpCheckItem {
+  id: string;
+  key: string;
+  group: string;
+  label: string;
+  result: CheckItemResult;
+  observation?: string | null;
+  order: number;
+}
+
+export interface PreOpCheck {
+  id: string;
+  code: string;
+  assetId: string;
+  checkedAt: string;
+  status: CheckStatus;
+  horometer?: string | null;
+  batteryPct?: number | null;
+  errorCodes?: string | null;
+  notes?: string | null;
+  operatorName: string;
+  maintenanceId?: string | null;
+  asset?: AssetRef;
+  items: PreOpCheckItem[];
+  photos: Photo[];
+  failCount?: number;
+}
+
 export const ASSET_CATEGORY_LABELS: Record<AssetCategory, string> = {
   MONTACARGAS: 'Montacargas',
   ESTIBADOR: 'Estibador',

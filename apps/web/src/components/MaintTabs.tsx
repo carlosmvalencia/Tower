@@ -3,6 +3,7 @@ import clsx from 'clsx';
 
 const tabs = [
   { to: '/maintenance', label: 'Mantenimientos', end: true },
+  { to: '/maintenance/checks', label: 'Chequeos preoperativos' },
   { to: '/maintenance/assets', label: 'Equipos' },
 ];
 
