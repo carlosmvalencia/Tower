@@ -14,6 +14,11 @@ interface CapacityForm {
   frozen: string;
 }
 
+interface DockHoursForm {
+  startHour: string;
+  endHour: string;
+}
+
 interface TareForm {
   kind: TareKind;
   name: string;
@@ -60,6 +65,30 @@ export function SettingsPage() {
         },
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['settings'] }),
+  });
+
+  const hoursForm = useForm<DockHoursForm>();
+  useEffect(() => {
+    if (settings) {
+      hoursForm.reset({
+        startHour: settings['dock.startHour'] ?? '6',
+        endHour: settings['dock.endHour'] ?? '18',
+      });
+    }
+  }, [settings, hoursForm]);
+
+  const saveHours = useMutation({
+    mutationFn: async (v: DockHoursForm) =>
+      api.patch('/settings', {
+        values: {
+          'dock.startHour': v.startHour,
+          'dock.endHour': v.endHour,
+        },
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['settings'] });
+      queryClient.invalidateQueries({ queryKey: ['agenda'] });
+    },
   });
 
   const tareForm = useForm<TareForm>({
@@ -156,6 +185,52 @@ export function SettingsPage() {
           {canEdit ? (
             <button type="submit" className="btn-primary" disabled={saveCapacity.isPending}>
               {saveCapacity.isPending ? 'Guardando…' : saveCapacity.isSuccess ? 'Guardado ✓' : 'Guardar capacidades'}
+            </button>
+          ) : (
+            <p className="text-xs text-slate-400">Solo administradores y supervisores pueden modificar.</p>
+          )}
+        </form>
+
+        {/* ---------- Horario de recibo (muelles) ---------- */}
+        <form
+          onSubmit={hoursForm.handleSubmit((v) => {
+            if (Number(v.endHour) <= Number(v.startHour)) {
+              window.alert('La hora final debe ser mayor que la inicial');
+              return;
+            }
+            saveHours.mutate(v);
+          })}
+          className="card p-5 space-y-4"
+        >
+          <div>
+            <div className="font-semibold text-sm">Horario de recibo (citas de muelle)</div>
+            <p className="text-xs text-slate-500">Ventana dentro de la cual se pueden agendar citas</p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="label">Desde (hora)</label>
+              <select className="input" disabled={!canEdit} {...hoursForm.register('startHour')}>
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={String(h)}>
+                    {String(h).padStart(2, '0')}:00
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label">Hasta (hora)</label>
+              <select className="input" disabled={!canEdit} {...hoursForm.register('endHour')}>
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={String(h)}>
+                    {String(h).padStart(2, '0')}:00
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          {canEdit ? (
+            <button type="submit" className="btn-primary" disabled={saveHours.isPending}>
+              {saveHours.isPending ? 'Guardando…' : saveHours.isSuccess ? 'Guardado ✓' : 'Guardar horario'}
             </button>
           ) : (
             <p className="text-xs text-slate-400">Solo administradores y supervisores pueden modificar.</p>
