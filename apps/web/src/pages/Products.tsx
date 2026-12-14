@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { Plus, Pencil } from 'lucide-react';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { useAuthStore } from '../lib/auth-store';
 import { api } from '../lib/api';
 import {
   ENVIRONMENT_LABELS,
@@ -46,6 +47,7 @@ const ENVIRONMENTS: Environment[] = ['FROZEN', 'REFRIGERATED', 'DRY'];
 
 export function ProductsPage() {
   const queryClient = useQueryClient();
+  const isAdmin = useAuthStore((s) => s.user?.role === 'ADMIN');
   const [page, setPage] = useState(1);
   const [q, setQ] = useState('');
   const [customerId, setCustomerId] = useState('');
@@ -128,6 +130,23 @@ export function ProductsPage() {
     onError: (e: unknown) => {
       const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
       setFormError(msg ?? 'No se pudo guardar');
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: async () =>
+      (await api.post<{ deleted: number; failed: { reason: string }[] }>('/products/bulk-delete', { ids: [editing!.id] })).data,
+    onSuccess: (report) => {
+      if (report.failed?.length) {
+        setFormError(`No se pudo eliminar: ${report.failed[0].reason}`);
+        return;
+      }
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+      setModalOpen(false);
+    },
+    onError: (e: unknown) => {
+      const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setFormError(msg ?? 'No se pudo eliminar');
     },
   });
 
@@ -326,8 +345,26 @@ export function ProductsPage() {
           {formError && (
             <div className="rounded-md bg-red-50 border border-red-200 text-red-800 text-sm p-3">{formError}</div>
           )}
-          <div className="flex justify-end gap-2">
-            <button type="button" className="btn-secondary" onClick={() => setModalOpen(false)}>
+          <div className="flex items-center gap-2">
+            {editing && isAdmin && (
+              <button
+                type="button"
+                className="btn-danger mr-auto"
+                disabled={remove.isPending}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `¿Eliminar definitivamente el producto "${editing.name}"? Esta acción no se puede deshacer. Si tiene movimientos de inventario, el sistema lo impedirá — usa "desactivar" en ese caso.`,
+                    )
+                  ) {
+                    remove.mutate();
+                  }
+                }}
+              >
+                <Trash2 size={14} className="mr-1" /> {remove.isPending ? 'Eliminando…' : 'Eliminar'}
+              </button>
+            )}
+            <button type="button" className="btn-secondary ml-auto" onClick={() => setModalOpen(false)}>
               Cancelar
             </button>
             <button type="submit" className="btn-primary" disabled={save.isPending}>

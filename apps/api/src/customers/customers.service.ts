@@ -76,7 +76,12 @@ export class CustomersService {
           failed.push({ id, reason: `Tiene ${count} producto(s) — elimínalos o desactiva el cliente` });
           continue;
         }
-        await this.prisma.customer.delete({ where: { id } });
+        // Las sedes son datos del cliente: se van con él. Las operaciones
+        // (entradas, salidas, almacenaje, citas) bloquean vía FK (P2003).
+        await this.prisma.$transaction([
+          this.prisma.customerSite.deleteMany({ where: { customerId: id } }),
+          this.prisma.customer.delete({ where: { id } }),
+        ]);
         deletedIds.push(id);
       } catch (e) {
         failed.push({ id, reason: describeDbError(e) });
