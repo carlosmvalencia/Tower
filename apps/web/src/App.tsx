@@ -25,6 +25,7 @@ import { AssetsPage } from './pages/Assets';
 import { PreOpChecksPage } from './pages/PreOpChecks';
 import { PreOpCheckNewPage } from './pages/PreOpCheckNew';
 import { PreOpCheckDetailPage } from './pages/PreOpCheckDetail';
+import { AppointmentsPage } from './pages/Appointments';
 import { StorageRatesPage } from './pages/StorageRates';
 import { MorePage } from './pages/More';
 import { ProtectedLayout } from './components/ProtectedLayout';
@@ -69,6 +70,7 @@ export default function App() {
         <Route path="/storage/monthly" element={<StorageMonthlyPage />} />
         <Route path="/storage/billing" element={<StorageBillingPage />} />
         <Route path="/storage/rates" element={<StorageRatesPage />} />
+        <Route path="/appointments" element={<AppointmentsPage />} />
         <Route path="/maintenance" element={<MaintenancesPage />} />
         <Route path="/maintenance/assets" element={<AssetsPage />} />
         <Route path="/maintenance/checks" element={<PreOpChecksPage />} />

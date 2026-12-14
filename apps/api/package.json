@@ -16,6 +16,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:diff": "prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --script",
     "prisma:deploy": "prisma migrate deploy",
+    "prisma:resolve-rb": "prisma migrate resolve --rolled-back",
     "prisma:studio": "prisma studio",
     "prisma:seed": "ts-node prisma/seed.ts"
   },

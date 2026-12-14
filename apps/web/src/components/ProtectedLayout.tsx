@@ -14,6 +14,7 @@ import {
   FileUp,
   Warehouse,
   Wrench,
+  CalendarClock,
   LogOut,
   MoreHorizontal,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ interface NavItem {
 // Sidebar completo (desktop)
 const navItems: NavItem[] = [
   { to: '/', label: 'Inicio', icon: Home },
+  { to: '/appointments', label: 'Citas de muelle', icon: CalendarClock },
   { to: '/receipts', label: 'Entradas (EM)', icon: PackagePlus },
   { to: '/dispatches', label: 'Salidas (SM)', icon: PackageMinus },
   { to: '/crossdock', label: 'Cross-dock', icon: ArrowLeftRight },

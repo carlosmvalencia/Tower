@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import {
   Boxes,
   Building2,
+  CalendarClock,
   ChevronRight,
   FileUp,
   Package,
@@ -19,6 +20,7 @@ export function MorePage() {
   const user = useAuthStore((s) => s.user);
 
   const items = [
+    { to: '/appointments', label: 'Citas de muelle', icon: CalendarClock },
     { to: '/storage', label: 'Almacenaje', icon: Warehouse },
     { to: '/maintenance', label: 'Mantenimiento', icon: Wrench },
     { to: '/inventory', label: 'Inventario', icon: Boxes },

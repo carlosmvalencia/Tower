@@ -90,6 +90,7 @@ model Customer {
   storageRates      StorageRate[]
   storageExtraRates StorageExtraRate[]
   storageDays       StorageDay[]
+  dockAppointments  DockAppointment[]
 }
 
 // Sede del cliente: destino de las salidas de mercancía.
@@ -713,6 +714,76 @@ model MaintenancePart {
   maintenance Maintenance @relation(fields: [maintenanceId], references: [id], onDelete: Cascade)
 
   @@index([maintenanceId])
+}
+
+// ============================================================
+// Citas de muelle: agenda de recibos/despachos con proveedores
+// y clientes, por muelle y franja horaria.
+// ============================================================
+
+enum DockType {
+  DOCK_HIGH
+  PISO
+}
+
+model Dock {
+  id          String   @id @default(cuid())
+  number      Int      @unique // 1..5
+  name        String // "Muelle 1"
+  type        DockType
+  isEnabled   Boolean  @default(true) // muelle 4 = false (no se debe usar)
+  restriction String? // ej. "Solo proveedores pequeños" (muelle 5)
+  notes       String?
+
+  appointments DockAppointment[]
+}
+
+enum AppointmentPurpose {
+  RECIBO
+  DESPACHO
+}
+
+enum AppointmentStatus {
+  PROGRAMADA
+  EN_MUELLE // el vehículo llegó y está en el muelle
+  COMPLETADA
+  NO_SHOW
+  CANCELADA
+}
+
+model DockAppointment {
+  id      String             @id @default(cuid())
+  code    String             @unique // CT-0001
+  dockId  String
+  purpose AppointmentPurpose @default(RECIBO)
+  status  AppointmentStatus  @default(PROGRAMADA)
+
+  startAt DateTime
+  endAt   DateTime
+
+  // Quién entrega/recoge: proveedor en texto libre y/o cliente de Tower
+  partyName    String // nombre del proveedor o transportador
+  customerId   String? // cliente de Tower relacionado (opcional)
+  vehiclePlate String?
+  driverName   String?
+  contactPhone String?
+  expected     String? // mercancía esperada, ej. "24 estibas / 800 cajas"
+  notes        String?
+
+  // Tiempos reales del muelle
+  arrivedAt  DateTime?
+  departedAt DateTime?
+
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  dock     Dock      @relation(fields: [dockId], references: [id])
+  customer Customer? @relation(fields: [customerId], references: [id])
+
+  @@index([dockId, startAt])
+  @@index([startAt])
+  @@index([status])
 }
 
 // ============================================================

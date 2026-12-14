@@ -469,6 +469,69 @@ export interface PreOpCheck {
   failCount?: number;
 }
 
+// ---------- Citas de muelle ----------
+
+export type DockType = 'DOCK_HIGH' | 'PISO';
+export type AppointmentPurpose = 'RECIBO' | 'DESPACHO';
+export type AppointmentStatus = 'PROGRAMADA' | 'EN_MUELLE' | 'COMPLETADA' | 'NO_SHOW' | 'CANCELADA';
+
+export interface Dock {
+  id: string;
+  number: number;
+  name: string;
+  type: DockType;
+  isEnabled: boolean;
+  restriction?: string | null;
+  notes?: string | null;
+}
+
+export interface DockAppointment {
+  id: string;
+  code: string;
+  dockId: string;
+  purpose: AppointmentPurpose;
+  status: AppointmentStatus;
+  startAt: string;
+  endAt: string;
+  partyName: string;
+  customerId?: string | null;
+  vehiclePlate?: string | null;
+  driverName?: string | null;
+  contactPhone?: string | null;
+  expected?: string | null;
+  notes?: string | null;
+  arrivedAt?: string | null;
+  departedAt?: string | null;
+  dock?: Dock;
+  customer?: CustomerOption | null;
+}
+
+export interface DayAgenda {
+  date: string;
+  startHour: number;
+  endHour: number;
+  docks: Dock[];
+  appointments: DockAppointment[];
+}
+
+export const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
+  PROGRAMADA: 'Programada',
+  EN_MUELLE: 'En muelle',
+  COMPLETADA: 'Completada',
+  NO_SHOW: 'No show',
+  CANCELADA: 'Cancelada',
+};
+
+export const APPOINTMENT_PURPOSE_LABELS: Record<AppointmentPurpose, string> = {
+  RECIBO: 'Recibo',
+  DESPACHO: 'Despacho',
+};
+
+export const DOCK_TYPE_LABELS: Record<DockType, string> = {
+  DOCK_HIGH: 'Dock high',
+  PISO: 'A piso',
+};
+
 export const ASSET_CATEGORY_LABELS: Record<AssetCategory, string> = {
   MONTACARGAS: 'Montacargas',
   ESTIBADOR: 'Estibador',

@@ -9,6 +9,9 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   'capacity.dry': '60',
   'capacity.refrigerated': '182',
   'capacity.frozen': '192',
+  // Horario de recibo en los muelles (hora local, 0-23)
+  'dock.startHour': '6',
+  'dock.endHour': '18',
 };
 
 @Injectable()
