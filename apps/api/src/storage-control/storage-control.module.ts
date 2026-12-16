@@ -7,5 +7,6 @@ import { StorageControlService } from './storage-control.service';
   imports: [SettingsModule],
   controllers: [StorageControlController],
   providers: [StorageControlService],
+  exports: [StorageControlService],
 })
 export class StorageControlModule {}

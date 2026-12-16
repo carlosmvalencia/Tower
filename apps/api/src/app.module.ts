@@ -18,6 +18,8 @@ import { ImportModule } from './import/import.module';
 import { StorageControlModule } from './storage-control/storage-control.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
 import { AppointmentsModule } from './appointments/appointments.module';
+import { ReturnsModule } from './returns/returns.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 import { HealthController } from './health.controller';
 
 const staticModules =
@@ -51,6 +53,8 @@ const staticModules =
     StorageControlModule,
     MaintenanceModule,
     AppointmentsModule,
+    ReturnsModule,
+    DashboardModule,
   ],
   controllers: [HealthController],
 })

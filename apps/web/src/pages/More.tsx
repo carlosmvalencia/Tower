@@ -8,6 +8,7 @@ import {
   Package,
   Settings,
   SlidersHorizontal,
+  Undo2,
   Users as UsersIcon,
   Warehouse,
   Wrench,
@@ -21,6 +22,7 @@ export function MorePage() {
 
   const items = [
     { to: '/appointments', label: 'Citas de muelle', icon: CalendarClock },
+    { to: '/returns', label: 'Devoluciones (DV)', icon: Undo2 },
     { to: '/storage', label: 'Almacenaje', icon: Warehouse },
     { to: '/maintenance', label: 'Mantenimiento', icon: Wrench },
     { to: '/inventory', label: 'Inventario', icon: Boxes },

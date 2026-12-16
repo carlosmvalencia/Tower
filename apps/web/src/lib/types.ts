@@ -532,6 +532,139 @@ export const DOCK_TYPE_LABELS: Record<DockType, string> = {
   PISO: 'A piso',
 };
 
+// ---------- Devoluciones (DV) ----------
+
+export type ReturnType = 'TOTAL' | 'PARCIAL' | 'POSTERIOR' | 'OTRO';
+export type ReturnReason =
+  | 'AVERIA'
+  | 'SOBRANTE'
+  | 'NO_PEDIDO'
+  | 'ERROR_DESPACHO'
+  | 'TEMPERATURA'
+  | 'VENCIMIENTO'
+  | 'CALIDAD'
+  | 'OTRO';
+export type ReturnStatus =
+  | 'EN_BODEGA'
+  | 'DESTRUCCION_AUTORIZADA'
+  | 'DESTRUIDA'
+  | 'DEVUELTA_CLIENTE'
+  | 'REINTEGRADA'
+  | 'ANULADA';
+
+export interface ReturnEvent {
+  id: string;
+  fromStatus?: ReturnStatus | null;
+  toStatus: ReturnStatus;
+  personName?: string | null;
+  reference?: string | null;
+  note?: string | null;
+  byName: string;
+  createdAt: string;
+}
+
+export interface ReturnSummary {
+  id: string;
+  code: string;
+  customerId: string;
+  siteId?: string | null;
+  type: ReturnType;
+  reason: ReturnReason;
+  status: ReturnStatus;
+  receivedAt: string;
+  environment: Environment;
+  product: string;
+  lotCode?: string | null;
+  documentRef?: string | null;
+  boxes: number;
+  units: number;
+  productTempC?: string | null;
+  vehicleTempC?: string | null;
+  deliveredBy: string;
+  receivedBy: string;
+  vehiclePlate?: string | null;
+  notes?: string | null;
+  customer: CustomerOption;
+  site?: { id: string; name: string; city?: string | null } | null;
+  _count?: { photos: number };
+}
+
+export interface ReturnRecord extends ReturnSummary {
+  events: ReturnEvent[];
+  photos: Photo[];
+}
+
+export const RETURN_TYPE_LABELS: Record<ReturnType, string> = {
+  TOTAL: 'Total (todo el pedido)',
+  PARCIAL: 'Parcial (parte del pedido)',
+  POSTERIOR: 'Posterior a la entrega',
+  OTRO: 'Otro',
+};
+
+export const RETURN_REASON_LABELS: Record<ReturnReason, string> = {
+  AVERIA: 'Avería',
+  SOBRANTE: 'Sobrante',
+  NO_PEDIDO: 'No pedido',
+  ERROR_DESPACHO: 'Error de despacho',
+  TEMPERATURA: 'Fuera de temperatura',
+  VENCIMIENTO: 'Vencido o corta vida',
+  CALIDAD: 'Calidad',
+  OTRO: 'Otro',
+};
+
+export const RETURN_STATUS_LABELS: Record<ReturnStatus, string> = {
+  EN_BODEGA: 'En bodega, por definir',
+  DESTRUCCION_AUTORIZADA: 'Destrucción autorizada',
+  DESTRUIDA: 'Destruida',
+  DEVUELTA_CLIENTE: 'Devuelta al cliente',
+  REINTEGRADA: 'Reintegrada al inventario',
+  ANULADA: 'Anulada',
+};
+
+// ---------- Tablero operativo ----------
+
+export interface DashboardTotals {
+  ordersPicked: number;
+  partiesReceived: number;
+  unloadAvgMinutes: number | null;
+  unloadCount: number;
+  unloadExcluded: number;
+  arrivals: number;
+  punctualPct: number | null;
+  noShows: number;
+  netKgReceived: number;
+  crossDockBoxesIn: number;
+  crossDockBoxesOut: number;
+  returns: number;
+}
+
+export interface DashboardDay extends Omit<DashboardTotals, 'punctualPct'> {
+  date: string;
+}
+
+export interface DashboardOverview {
+  from: string;
+  to: string;
+  previousFrom: string;
+  previousTo: string;
+  punctualMinutes: number;
+  totals: DashboardTotals;
+  previous: DashboardTotals;
+  days: DashboardDay[];
+  returnsByReason: { reason: ReturnReason; count: number }[];
+}
+
+export interface DashboardNow {
+  date: string;
+  occupancy: OccupancyDay;
+  appointments: { scheduled: number; atDock: number; completed: number; noShow: number };
+  crossDock: { open: number; boxesPending: number };
+  returns: { open: number; olderThan7Days: number };
+  maintenanceOverdue: number;
+  forklifts: { id: string; name: string; check: { id: string; status: CheckStatus } | null }[];
+  expiry: { expired: number; soon: number };
+}
+
 export const ASSET_CATEGORY_LABELS: Record<AssetCategory, string> = {
   MONTACARGAS: 'Montacargas',
   ESTIBADOR: 'Estibador',

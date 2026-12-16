@@ -15,6 +15,7 @@ import {
   Warehouse,
   Wrench,
   CalendarClock,
+  Undo2,
   LogOut,
   MoreHorizontal,
 } from 'lucide-react';
@@ -36,6 +37,7 @@ const navItems: NavItem[] = [
   { to: '/receipts', label: 'Entradas (EM)', icon: PackagePlus },
   { to: '/dispatches', label: 'Salidas (SM)', icon: PackageMinus },
   { to: '/crossdock', label: 'Cross-dock', icon: ArrowLeftRight },
+  { to: '/returns', label: 'Devoluciones (DV)', icon: Undo2 },
   { to: '/storage', label: 'Almacenaje', icon: Warehouse },
   { to: '/maintenance', label: 'Mantenimiento', icon: Wrench },
   { to: '/inventory', label: 'Inventario', icon: Boxes },
@@ -83,7 +85,7 @@ export function ProtectedLayout() {
           <div className="text-2xl font-bold tracking-tight">Tower</div>
           <div className="text-xs text-brand-200">WMS de All-logistics</div>
         </div>
-        <nav className="flex-1 px-3 py-4 space-y-1">
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           {items.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}

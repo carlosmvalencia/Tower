@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { AppointmentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
+import { localDayRange, TZ_OFFSET_HOURS } from '../common/local-time';
 import { buildPaginatedResult, Paginated } from '../common/pagination.dto';
 import {
   CreateAppointmentDto,
@@ -9,9 +10,6 @@ import {
   UpdateAppointmentDto,
   UpdateDockDto,
 } from './dto/appointment.dto';
-
-// Colombia es UTC-5 todo el año (sin horario de verano).
-const TZ_OFFSET_HOURS = 5;
 
 const customerSelect = { select: { id: true, code: true, name: true } };
 const ACTIVE_STATUSES: AppointmentStatus[] = [
@@ -281,14 +279,6 @@ export class AppointmentsService {
     const lastNum = last ? parseInt(last.code.slice(3), 10) : 0;
     return `CT-${String((Number.isNaN(lastNum) ? 0 : lastNum) + 1).padStart(4, '0')}`;
   }
-}
-
-/** Rango UTC del día local (Colombia, UTC-5). */
-function localDayRange(dateStr: string): { from: Date; to: Date } {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
-  if (!m) throw new BadRequestException(`Fecha inválida: ${dateStr}`);
-  const from = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), TZ_OFFSET_HOURS));
-  return { from, to: new Date(from.getTime() + 24 * 3600_000) };
 }
 
 /** Hora local (0-23.x) de un instante UTC, fracción = minutos. */

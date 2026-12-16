@@ -91,6 +91,7 @@ model Customer {
   storageExtraRates StorageExtraRate[]
   storageDays       StorageDay[]
   dockAppointments  DockAppointment[]
+  returns           ReturnRecord[]
 }
 
 // Sede del cliente: destino de las salidas de mercancía.
@@ -109,8 +110,9 @@ model CustomerSite {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  customer   Customer   @relation(fields: [customerId], references: [id])
+  customer   Customer       @relation(fields: [customerId], references: [id])
   dispatches Dispatch[]
+  returns    ReturnRecord[]
 
   @@index([customerId])
 }
@@ -787,6 +789,96 @@ model DockAppointment {
 }
 
 // ============================================================
+// Devoluciones (DV): mercancía que regresa a bodega. Queda aparte
+// del inventario disponible hasta que se define su destino.
+// ============================================================
+
+enum ReturnType {
+  TOTAL
+  PARCIAL
+  POSTERIOR // el cliente la devuelve después de haberla recibido
+  OTRO
+}
+
+enum ReturnReason {
+  AVERIA
+  SOBRANTE
+  NO_PEDIDO
+  ERROR_DESPACHO
+  TEMPERATURA
+  VENCIMIENTO
+  CALIDAD
+  OTRO
+}
+
+enum ReturnStatus {
+  EN_BODEGA // ingresada, pendiente de definir destino
+  DESTRUCCION_AUTORIZADA
+  DESTRUIDA
+  DEVUELTA_CLIENTE
+  REINTEGRADA
+  ANULADA
+}
+
+model ReturnRecord {
+  id         String       @id @default(cuid())
+  code       String       @unique // DV-0001
+  customerId String
+  siteId     String? // sede que devuelve
+  type       ReturnType
+  reason     ReturnReason
+  status     ReturnStatus @default(EN_BODEGA)
+
+  receivedAt  DateTime
+  environment Environment // ambiente al que ingresa
+
+  product     String // referencia devuelta
+  lotCode     String?
+  documentRef String? // remisión / factura de origen
+  boxes       Int     @default(0)
+  units       Int     @default(0)
+
+  productTempC Decimal? @db.Decimal(5, 1)
+  vehicleTempC Decimal? @db.Decimal(5, 1)
+
+  deliveredBy  String
+  receivedBy   String
+  vehiclePlate String?
+  notes        String?
+  createdById  String?
+
+  customer Customer      @relation(fields: [customerId], references: [id])
+  site     CustomerSite? @relation(fields: [siteId], references: [id])
+  events   ReturnEvent[]
+  photos   Photo[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([customerId])
+  @@index([status])
+  @@index([receivedAt])
+}
+
+// Historial de la devolución: solo se agrega, nunca se edita ni se borra.
+model ReturnEvent {
+  id         String        @id @default(cuid())
+  returnId   String
+  fromStatus ReturnStatus?
+  toStatus   ReturnStatus
+  personName String? // quién autoriza / quién recibe, según el estado
+  reference  String? // acta de destrucción, EM/AJ de reintegro
+  note       String?
+  byName     String // usuario de Tower que lo registró
+  byId       String?
+  createdAt  DateTime      @default(now())
+
+  returnRecord ReturnRecord @relation(fields: [returnId], references: [id], onDelete: Restrict)
+
+  @@index([returnId, createdAt])
+}
+
+// ============================================================
 // Fotos (soportes): key del StorageService (local/GCS)
 // ============================================================
 
@@ -799,6 +891,7 @@ model Photo {
   crossDockDispatchId String?
   maintenanceId       String?
   preOpCheckId        String?
+  returnId            String?
   createdById         String?
   createdAt           DateTime @default(now())
 
@@ -808,6 +901,7 @@ model Photo {
   crossDockDispatch CrossDockDispatch? @relation(fields: [crossDockDispatchId], references: [id], onDelete: Cascade)
   maintenance       Maintenance?       @relation(fields: [maintenanceId], references: [id], onDelete: Cascade)
   preOpCheck        PreOpCheck?        @relation(fields: [preOpCheckId], references: [id], onDelete: Cascade)
+  returnRecord      ReturnRecord?      @relation(fields: [returnId], references: [id], onDelete: Restrict)
 
   @@index([receiptId])
   @@index([dispatchId])
@@ -815,4 +909,5 @@ model Photo {
   @@index([crossDockDispatchId])
   @@index([maintenanceId])
   @@index([preOpCheckId])
+  @@index([returnId])
 }
