@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
-import { Prisma, UserRole } from '@prisma/client';
+import { randomInt } from 'crypto';
+import { Prisma, SystemModule, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { buildPaginatedResult, Paginated } from '../common/pagination.dto';
 import { BulkDeleteReport, describeDbError, toBulkDeleteReport } from '../common/bulk-delete.helper';
@@ -48,7 +49,8 @@ export class UsersService {
         where,
         skip: (page - 1) * pageSize,
         take: pageSize,
-        orderBy: { createdAt: 'desc' },
+        // Primero quienes esperan que les ayuden con la contraseña
+        orderBy: [{ passwordResetRequestedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
       }),
       this.prisma.user.count({ where }),
     ]);
@@ -63,6 +65,7 @@ export class UsersService {
   }
 
   async create(dto: CreateUserDto): Promise<CreateUserResult> {
+    const modules = effectiveModules(dto.role, dto.modules ?? []);
     await this.ensureEmailAvailable(dto.email);
     const rounds = Number(this.config.get('BCRYPT_ROUNDS', 10));
 
@@ -79,7 +82,9 @@ export class UsersService {
         email: dto.email,
         fullName: dto.fullName,
         role: dto.role,
+        modules,
         passwordHash,
+        mustChangePassword: true,
       },
     });
 
@@ -128,11 +133,18 @@ export class UsersService {
       role: dto.role,
       isActive: dto.isActive,
     };
+    if (dto.modules || dto.role) {
+      data.modules = effectiveModules(dto.role ?? existing.role, dto.modules ?? existing.modules);
+    }
     if (dto.password) {
       const rounds = Number(this.config.get('BCRYPT_ROUNDS', 10));
       data.passwordHash = await bcrypt.hash(dto.password, rounds);
+      data.mustChangePassword = id !== currentUserId;
+      data.passwordResetRequestedAt = null;
     }
     const user = await this.prisma.user.update({ where: { id }, data });
+    // Una clave puesta por otra persona cierra las sesiones que hubiera abiertas.
+    if (dto.password && id !== currentUserId) await this.closeSessions(id);
     return toSafeUser(user);
   }
 
@@ -200,19 +212,33 @@ export class UsersService {
     const rounds = Number(this.config.get('BCRYPT_ROUNDS', 10));
     const passwordHash = await bcrypt.hash(temporaryPassword, rounds);
 
-    await this.prisma.user.update({ where: { id: targetUserId }, data: { passwordHash } });
-    await this.prisma.refreshToken.updateMany({
-      where: { userId: targetUserId, revokedAt: null },
-      data: { revokedAt: new Date() },
+    await this.prisma.user.update({
+      where: { id: targetUserId },
+      data: { passwordHash, mustChangePassword: true, passwordResetRequestedAt: null },
     });
+    await this.closeSessions(targetUserId);
 
     return { email: target.email, fullName: target.fullName, temporaryPassword };
+  }
+
+  /** Cierra sesiones y anula los enlaces de recuperación sin usar. */
+  private async closeSessions(userId: string): Promise<void> {
+    const now = new Date();
+    await this.prisma.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } });
+    await this.prisma.passwordResetToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: now } });
   }
 
   private async ensureEmailAvailable(email: string): Promise<void> {
     const exists = await this.prisma.user.findUnique({ where: { email } });
     if (exists) throw new ConflictException('Email ya está en uso');
   }
+}
+
+/** Al ADMIN no se le guardan: los tiene todos. A los demás se les exige al menos uno. */
+function effectiveModules(role: UserRole, modules: SystemModule[]): SystemModule[] {
+  if (role === UserRole.ADMIN) return [];
+  if (modules.length === 0) throw new BadRequestException('Elige al menos un módulo para este usuario');
+  return modules;
 }
 
 /**
@@ -224,7 +250,7 @@ function generateRandomPassword(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
   let out = '';
   for (let i = 0; i < 10; i++) {
-    out += chars[Math.floor(Math.random() * chars.length)];
+    out += chars[randomInt(chars.length)];
   }
   return out;
 }

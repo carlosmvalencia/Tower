@@ -91,6 +91,23 @@ export class StorageService implements OnModuleInit {
     return `${base}/uploads/${key}`;
   }
 
+  /**
+   * Copia un archivo de otro bucket del mismo proyecto, sin bajarlo.
+   * Devuelve null si el archivo ya no existe (o en local, donde no hay bucket).
+   */
+  async copyFrom(bucket: string, sourceKey: string, folder: string): Promise<string | null> {
+    if (this.backend !== 'gcs') return null;
+    const ext = sourceKey.split('.').pop()!.toLowerCase();
+    const key = `${folder}/${randomUUID()}.${ext}`;
+    try {
+      await this.gcs!.bucket(bucket).file(sourceKey).copy(this.gcs!.bucket(this.bucketName!).file(key));
+      return key;
+    } catch (e) {
+      if ((e as { code?: number }).code === 404) return null;
+      throw e;
+    }
+  }
+
   /** Elimina un archivo por su key. No falla si no existe. */
   async remove(key: string): Promise<void> {
     if (!key) return;

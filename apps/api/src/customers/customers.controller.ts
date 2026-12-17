@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { AnyModule, RequireModules } from '../auth/decorators/modules.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { PaginationQueryDto } from '../common/pagination.dto';
 import { BulkDeleteDto } from '../common/bulk-delete.helper';
@@ -14,6 +15,7 @@ import { CreateSiteDto, UpdateSiteDto } from './dto/site.dto';
 @ApiTags('customers')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
+@RequireModules('CUSTOMERS')
 @Controller('customers')
 export class CustomersController {
   constructor(private readonly customers: CustomersService) {}
@@ -23,6 +25,7 @@ export class CustomersController {
     return this.customers.list(query);
   }
 
+  @AnyModule()
   @Get('options')
   options() {
     return this.customers.options();
@@ -59,6 +62,7 @@ export class CustomersController {
 
   // ---------- Sedes ----------
 
+  @AnyModule()
   @Get(':id/sites')
   listSites(@Param('id') id: string, @Query('all') all?: string) {
     return this.customers.listSites(id, all === 'true');

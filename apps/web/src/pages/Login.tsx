@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import axios from 'axios';
 import { api } from '../lib/api';
 import { useAuthStore } from '../lib/auth-store';
 import type { LoginResponse } from '../lib/types';
+import { AuthCard } from '../components/AuthCard';
 
 interface FormValues {
   email: string;
@@ -37,12 +38,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-100 p-4">
-      <div className="card w-full max-w-md p-8">
-        <div className="text-center mb-6">
-          <div className="text-3xl font-bold text-brand-700">Tower</div>
-          <div className="text-sm text-slate-500">WMS de All-logistics</div>
-        </div>
+    <AuthCard>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div>
             <label className="label">Correo electrónico</label>
@@ -73,7 +69,9 @@ export function LoginPage() {
             {loading ? 'Entrando…' : 'Entrar'}
           </button>
         </form>
-      </div>
-    </div>
+        <Link to="/forgot-password" className="block text-center text-sm text-brand-700 mt-5">
+          Olvidé mi contraseña
+        </Link>
+    </AuthCard>
   );
 }

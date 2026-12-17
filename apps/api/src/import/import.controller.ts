@@ -16,6 +16,7 @@ import { Response } from 'express';
 import { UserRole } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { RequireModules } from '../auth/decorators/modules.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { ImportService } from './import.service';
 import { ImportType, TEMPLATES } from './import.types';
@@ -32,6 +33,7 @@ function assertType(type: string): ImportType {
 @ApiTags('import')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
+@RequireModules('IMPORT')
 @Controller('import')
 export class ImportController {
   constructor(private readonly importer: ImportService) {}

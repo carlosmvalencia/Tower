@@ -1,71 +1,50 @@
-import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import {
-  Home,
-  Building2,
-  Package,
-  PackagePlus,
-  PackageMinus,
-  Boxes,
-  SlidersHorizontal,
-  ArrowLeftRight,
-  Users as UsersIcon,
-  Settings,
-  FileUp,
-  Warehouse,
-  Wrench,
-  CalendarClock,
-  Undo2,
-  LogOut,
-  MoreHorizontal,
-} from 'lucide-react';
+import { Home, KeyRound, LogOut, MoreHorizontal, Users as UsersIcon } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuthStore } from '../lib/auth-store';
-import { ROLE_LABELS, type UserRole } from '../lib/types';
-
-interface NavItem {
-  to: string;
-  label: string;
-  icon: typeof Home;
-  roles?: UserRole[]; // sin roles = visible para todos
-}
-
-// Sidebar completo (desktop)
-const navItems: NavItem[] = [
-  { to: '/', label: 'Inicio', icon: Home },
-  { to: '/appointments', label: 'Citas de muelle', icon: CalendarClock },
-  { to: '/receipts', label: 'Entradas (EM)', icon: PackagePlus },
-  { to: '/dispatches', label: 'Salidas (SM)', icon: PackageMinus },
-  { to: '/crossdock', label: 'Cross-dock', icon: ArrowLeftRight },
-  { to: '/returns', label: 'Devoluciones (DV)', icon: Undo2 },
-  { to: '/storage', label: 'Almacenaje', icon: Warehouse },
-  { to: '/maintenance', label: 'Mantenimiento', icon: Wrench },
-  { to: '/inventory', label: 'Inventario', icon: Boxes },
-  { to: '/adjustments', label: 'Ajustes (AJ)', icon: SlidersHorizontal },
-  { to: '/customers', label: 'Clientes', icon: Building2 },
-  { to: '/products', label: 'Productos', icon: Package },
-  { to: '/users', label: 'Usuarios', icon: UsersIcon, roles: ['ADMIN'] },
-  { to: '/import', label: 'Importación', icon: FileUp },
-  { to: '/settings', label: 'Configuración', icon: Settings },
-];
-
-// Barra inferior (móvil): lo operativo a la mano; el resto va en "Más"
-const mobileNavItems: NavItem[] = [
-  { to: '/', label: 'Inicio', icon: Home },
-  { to: '/receipts', label: 'Entradas', icon: PackagePlus },
-  { to: '/dispatches', label: 'Salidas', icon: PackageMinus },
-  { to: '/crossdock', label: 'Cross-dock', icon: ArrowLeftRight },
-  { to: '/more', label: 'Más', icon: MoreHorizontal },
-];
+import { canAccess, MOBILE_PRIORITY, MODULES } from '../lib/modules';
+import { ROLE_LABELS, type User } from '../lib/types';
 
 export function ProtectedLayout() {
   const navigate = useNavigate();
-  const { accessToken, user, clear } = useAuthStore();
+  const { pathname } = useLocation();
+  const { accessToken, user, setUser, clear } = useAuthStore();
+
+  // Trae los permisos vigentes: si el administrador los cambia, el menú se
+  // actualiza sin tener que volver a entrar.
+  const me = useQuery({
+    queryKey: ['me', accessToken],
+    enabled: !!accessToken,
+    refetchInterval: 5 * 60_000,
+    refetchOnWindowFocus: true,
+    queryFn: async () => (await api.get<User>('/users/me')).data,
+  });
+  useEffect(() => {
+    if (me.data) setUser(me.data);
+  }, [me.data, setUser]);
 
   if (!accessToken) return <Navigate to="/login" replace />;
+  if (user?.mustChangePassword && pathname !== '/account') return <Navigate to="/account" replace />;
 
-  const items = navItems.filter((i) => !i.roles || (user && i.roles.includes(user.role)));
-  const mobileItems = mobileNavItems.filter((i) => !i.roles || (user && i.roles.includes(user.role)));
+  const home = { to: '/', label: 'Inicio', icon: Home };
+  const allowed = user?.mustChangePassword
+    ? []
+    : MODULES.filter((m) => m.key !== 'DASHBOARD' && canAccess(user, m.key));
+  const items = [
+    home,
+    ...allowed,
+    ...(user?.role === 'ADMIN' ? [{ to: '/users', label: 'Usuarios', icon: UsersIcon }] : []),
+  ];
+  const mobileItems = [
+    home,
+    ...MOBILE_PRIORITY.flatMap((key) => allowed.filter((m) => m.key === key))
+      .slice(0, 3)
+      .map((m) => ({ ...m, label: m.short ?? m.label })),
+    { to: '/more', label: 'Más', icon: MoreHorizontal },
+  ];
 
   const logout = async () => {
     try {
@@ -106,6 +85,9 @@ export function ProtectedLayout() {
         <div className="px-5 py-4 border-t border-white/10">
           <div className="text-sm font-medium truncate">{user?.fullName}</div>
           <div className="text-xs text-brand-300 mb-3">{user ? ROLE_LABELS[user.role] : ''}</div>
+          <Link to="/account" className="flex items-center gap-2 text-sm text-brand-200 hover:text-white mb-2">
+            <KeyRound size={16} /> Cambiar contraseña
+          </Link>
           <button onClick={logout} className="flex items-center gap-2 text-sm text-brand-200 hover:text-white">
             <LogOut size={16} /> Cerrar sesión
           </button>

@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { Environment, ReturnReason, ReturnStatus, ReturnType } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
@@ -18,6 +18,11 @@ import { PaginationQueryDto } from '../../common/pagination.dto';
 
 // Llega como multipart (trae las fotos), por eso los números se convierten.
 export class CreateReturnDto {
+  @ApiPropertyOptional({ description: 'Devolución en camino (Sandor) que se está recibiendo' })
+  @IsOptional()
+  @IsString()
+  expectedReturnId?: string;
+
   @ApiProperty()
   @IsString()
   @MinLength(1)
@@ -118,7 +123,7 @@ export class CreateReturnDto {
 }
 
 /** Corrección de datos: en los campos opcionales, null los deja vacíos. */
-export class UpdateReturnDto extends PartialType(CreateReturnDto) {}
+export class UpdateReturnDto extends PartialType(OmitType(CreateReturnDto, ['expectedReturnId'])) {}
 
 export class ChangeReturnStatusDto {
   @ApiProperty({ enum: ReturnStatus })

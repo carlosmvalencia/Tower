@@ -4,6 +4,7 @@ import { Response } from 'express';
 import { UserRole } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { RequireModules } from '../auth/decorators/modules.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../auth/types';
@@ -18,6 +19,7 @@ import {
 @ApiTags('storage-control')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
+@RequireModules('STORAGE')
 @Controller('storage-control')
 export class StorageControlController {
   constructor(private readonly storage: StorageControlService) {}

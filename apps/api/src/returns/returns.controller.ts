@@ -6,6 +6,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { RequireModules } from '../auth/decorators/modules.decorator';
 import { AuthenticatedUser } from '../auth/types';
 import { ChangeReturnStatusDto, CreateReturnDto, ListReturnsQueryDto, UpdateReturnDto } from './dto/return.dto';
 import { ReturnsService } from './returns.service';
@@ -15,6 +16,7 @@ const photos = () => FilesInterceptor('photos', 10, { limits: { fileSize: 10 * 1
 @ApiTags('returns')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
+@RequireModules('RETURNS')
 @Controller('returns')
 export class ReturnsController {
   constructor(private readonly returns: ReturnsService) {}

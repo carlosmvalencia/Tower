@@ -243,13 +243,17 @@ export function ReturnDetailPage() {
           {[...r.events].reverse().map((e) => (
             <li key={e.id} className="text-sm border-l-2 border-slate-200 pl-3">
               <div className="font-medium text-slate-900">
-                {e.fromStatus === e.toStatus ? 'Corrección de datos' : RETURN_STATUS_LABELS[e.toStatus]}
+                {e.byName === 'Sandor'
+                  ? 'Aviso de Sandor'
+                  : e.fromStatus === e.toStatus
+                    ? 'Corrección de datos'
+                    : RETURN_STATUS_LABELS[e.toStatus]}
               </div>
               {(e.personName || e.reference) && (
                 <div className="text-slate-700">
                   {[
                     e.personName && `${PERSON_LABELS[e.toStatus] ?? 'Persona'}: ${e.personName}`,
-                    e.reference && `Documento: ${e.reference}`,
+                    e.reference && `${e.byName === 'Sandor' ? 'Guía' : 'Documento'}: ${e.reference}`,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -257,7 +261,8 @@ export function ReturnDetailPage() {
               )}
               {e.note && <div className="text-slate-700 whitespace-pre-line break-words">{e.note}</div>}
               <div className="text-xs text-slate-500 mt-0.5">
-                {dateTime(e.createdAt)} · registró {e.byName}
+                {dateTime(e.createdAt)}
+                {e.byName !== 'Sandor' && ` · registró ${e.byName}`}
               </div>
             </li>
           ))}

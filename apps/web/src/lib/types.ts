@@ -2,12 +2,32 @@ export type UserRole = 'ADMIN' | 'SUPERVISOR' | 'OPERARIO';
 
 export type Environment = 'FROZEN' | 'REFRIGERATED' | 'DRY';
 
+export type SystemModule =
+  | 'DASHBOARD'
+  | 'APPOINTMENTS'
+  | 'RECEIPTS'
+  | 'DISPATCHES'
+  | 'CROSSDOCK'
+  | 'RETURNS'
+  | 'STORAGE'
+  | 'MAINTENANCE'
+  | 'INVENTORY'
+  | 'ADJUSTMENTS'
+  | 'CUSTOMERS'
+  | 'PRODUCTS'
+  | 'IMPORT'
+  | 'SETTINGS';
+
 export interface User {
   id: string;
   email: string;
   fullName: string;
   role: UserRole;
   isActive: boolean;
+  /** Falta en sesiones guardadas antes de que existieran los permisos. */
+  modules?: SystemModule[];
+  mustChangePassword?: boolean;
+  passwordResetRequestedAt?: string | null;
 }
 
 export interface LoginResponse {
@@ -543,6 +563,8 @@ export type ReturnReason =
   | 'TEMPERATURA'
   | 'VENCIMIENTO'
   | 'CALIDAD'
+  | 'FUERA_HORARIO'
+  | 'DOCUMENTOS'
   | 'OTRO';
 export type ReturnStatus =
   | 'EN_BODEGA'
@@ -594,6 +616,26 @@ export interface ReturnRecord extends ReturnSummary {
   photos: Photo[];
 }
 
+/** Guía que el cliente rechazó o recibió parcial en Sandor y viene de vuelta. */
+export interface ExpectedReturn {
+  id: string;
+  status: 'PENDIENTE' | 'RECIBIDA' | 'DESCARTADA' | 'CANCELADA';
+  guide: string;
+  partial: boolean;
+  customerId?: string | null;
+  customer?: CustomerOption | null;
+  customerName: string;
+  pointName: string;
+  environment?: Environment | null;
+  guideUnits: number;
+  reason: ReturnReason;
+  reasonText: string;
+  vehiclePlate?: string | null;
+  driverName?: string | null;
+  occurredAt: string;
+  photoUrl?: string | null;
+}
+
 export const RETURN_TYPE_LABELS: Record<ReturnType, string> = {
   TOTAL: 'Total (todo el pedido)',
   PARCIAL: 'Parcial (parte del pedido)',
@@ -609,6 +651,8 @@ export const RETURN_REASON_LABELS: Record<ReturnReason, string> = {
   TEMPERATURA: 'Fuera de temperatura',
   VENCIMIENTO: 'Vencido o corta vida',
   CALIDAD: 'Calidad',
+  FUERA_HORARIO: 'Fuera de horario',
+  DOCUMENTOS: 'Factura u orden de compra',
   OTRO: 'Otro',
 };
 
@@ -659,7 +703,7 @@ export interface DashboardNow {
   occupancy: OccupancyDay;
   appointments: { scheduled: number; atDock: number; completed: number; noShow: number };
   crossDock: { open: number; boxesPending: number };
-  returns: { open: number; olderThan7Days: number };
+  returns: { open: number; olderThan7Days: number; expected?: number; late?: number };
   maintenanceOverdue: number;
   forklifts: { id: string; name: string; check: { id: string; status: CheckStatus } | null }[];
   expiry: { expired: number; soon: number };

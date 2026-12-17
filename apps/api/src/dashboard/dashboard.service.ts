@@ -5,6 +5,7 @@ import {
   AssetCategory,
   CrossDockStatus,
   DispatchStatus,
+  ExpectedReturnStatus,
   MaintenanceStatus,
   Prisma,
   ReceiptStatus,
@@ -121,7 +122,7 @@ export class DashboardService {
     const todayRange = localDayRange(today);
     const day = { gte: todayRange.from, lt: todayRange.to };
 
-    const [occupancy, appointments, crossDocks, openReturns, oldReturns, overdue, forklifts, expiry] =
+    const [occupancy, appointments, crossDocks, openReturns, oldReturns, overdue, forklifts, expiry, expected, lateExpected] =
       await Promise.all([
         this.storageControl.occupancy(today, today),
         this.prisma.dockAppointment.groupBy({ by: ['status'], where: { startAt: day }, _count: { _all: true } }),
@@ -155,6 +156,10 @@ export class DashboardService {
           },
         }),
         this.expiringLots(today),
+        this.prisma.expectedReturn.count({ where: { status: ExpectedReturnStatus.PENDIENTE } }),
+        this.prisma.expectedReturn.count({
+          where: { status: ExpectedReturnStatus.PENDIENTE, occurredAt: { lt: todayRange.from } },
+        }),
       ]);
 
     const count = (s: AppointmentStatus) => appointments.find((a) => a.status === s)?._count._all ?? 0;
@@ -174,7 +179,8 @@ export class DashboardService {
           0,
         ),
       },
-      returns: { open: openReturns, olderThan7Days: oldReturns },
+      // late: salieron en un rutero de días anteriores y bodega aún no las recibe
+      returns: { open: openReturns, olderThan7Days: oldReturns, expected, late: lateExpected },
       maintenanceOverdue: overdue,
       forklifts: forklifts.map((f) => ({
         id: f.id,

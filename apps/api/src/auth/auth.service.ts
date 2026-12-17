@@ -1,11 +1,12 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { randomUUID } from 'crypto';
+import { createHash, randomBytes, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from '../mail/mail.service';
 import { LoginDto } from './dto/login.dto';
-import { User, UserRole } from '@prisma/client';
+import { Prisma, SystemModule, User, UserRole } from '@prisma/client';
 
 export interface JwtPayload {
   sub: string;
@@ -18,16 +19,23 @@ export interface AuthTokens {
   refreshToken: string;
 }
 
+const RESET_MINUTES = 30;
+/** Entre un correo y otro al mismo usuario, para que nadie le llene el buzón. */
+const RESET_COOLDOWN_MS = 2 * 60_000;
+
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    private readonly mail: MailService,
   ) {}
 
   async login(dto: LoginDto): Promise<AuthTokens & { user: SafeUser }> {
-    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    const user = await this.findByEmail(dto.email);
     if (!user || !user.isActive) {
       throw new UnauthorizedException('Credenciales inválidas');
     }
@@ -67,29 +75,98 @@ export class AuthService {
   /**
    * El usuario cambia su propia contraseña. Requiere conocer la actual
    * para evitar que un token robado pueda cambiarla.
-   * Tras el cambio, revocamos todos los refresh tokens existentes para
-   * forzar re-login en otros dispositivos.
+   * Tras el cambio se cierran las sesiones de los demás dispositivos y se
+   * devuelven tokens nuevos para que esta siga abierta.
    */
-  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<AuthTokens & { user: SafeUser }> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new UnauthorizedException('Usuario no encontrado');
 
     const ok = await bcrypt.compare(currentPassword, user.passwordHash);
-    if (!ok) throw new UnauthorizedException('La contraseña actual es incorrecta');
+    if (!ok) throw new BadRequestException('La contraseña actual es incorrecta');
+    if (currentPassword === newPassword) {
+      throw new BadRequestException('La contraseña nueva debe ser distinta de la actual');
+    }
 
-    const rounds = Number(this.config.get('BCRYPT_ROUNDS', 10));
-    const passwordHash = await bcrypt.hash(newPassword, rounds);
+    const updated = await this.prisma.$transaction((tx) => this.setPassword(tx, userId, newPassword));
+    return { ...(await this.issueTokens(updated)), user: toSafeUser(updated) };
+  }
 
-    await this.prisma.user.update({
+  /**
+   * "Olvidé mi contraseña". Responde igual exista o no el correo, para no
+   * revelar quién tiene cuenta. La solicitud también le queda al administrador,
+   * que puede generar una clave temporal si el usuario no tiene correo.
+   */
+  async forgotPassword(email: string): Promise<{ emailEnabled: boolean }> {
+    const result = { emailEnabled: this.mail.enabled };
+    const user = await this.findByEmail(email);
+    if (!user || !user.isActive) return result;
+
+    const recent = await this.prisma.passwordResetToken.count({
+      where: { userId: user.id, createdAt: { gt: new Date(Date.now() - RESET_COOLDOWN_MS) } },
+    });
+    await this.prisma.user.update({ where: { id: user.id }, data: { passwordResetRequestedAt: new Date() } });
+    if (recent > 0 || !this.mail.enabled) return result;
+
+    const token = randomBytes(32).toString('base64url');
+    await this.prisma.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash: hashToken(token),
+        expiresAt: new Date(Date.now() + RESET_MINUTES * 60_000),
+      },
+    });
+    try {
+      await this.mail.sendPasswordReset(user, token, RESET_MINUTES);
+    } catch (e) {
+      // El administrador igual ve la solicitud en Usuarios.
+      this.logger.error(`No se pudo enviar el correo de recuperación: ${(e as Error).message}`);
+    }
+    return result;
+  }
+
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    const invalid = 'El enlace no es válido o ya venció. Pide uno nuevo en "Olvidé mi contraseña"';
+    const stored = await this.prisma.passwordResetToken.findUnique({
+      where: { tokenHash: hashToken(token) },
+      include: { user: { select: { isActive: true } } },
+    });
+    if (!stored || stored.usedAt || stored.expiresAt < new Date() || !stored.user.isActive) {
+      throw new BadRequestException(invalid);
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.passwordResetToken.updateMany({
+        where: { id: stored.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      if (count === 0) throw new BadRequestException(invalid);
+      await this.setPassword(tx, stored.userId, newPassword);
+    });
+  }
+
+  /** Clave elegida por el propio usuario: cierra sesiones y anula enlaces pendientes. */
+  private async setPassword(tx: Prisma.TransactionClient, userId: string, password: string): Promise<User> {
+    const now = new Date();
+    const passwordHash = await bcrypt.hash(password, Number(this.config.get('BCRYPT_ROUNDS', 10)));
+    await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } });
+    await tx.passwordResetToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: now } });
+    return tx.user.update({
       where: { id: userId },
-      data: { passwordHash },
+      data: { passwordHash, mustChangePassword: false, passwordResetRequestedAt: null },
     });
+  }
 
-    // Cierra otras sesiones por seguridad
-    await this.prisma.refreshToken.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+  /** El teclado del celular suele poner mayúscula inicial o un espacio al final. */
+  private async findByEmail(email: string): Promise<User | null> {
+    const typed = email.trim();
+    return (
+      (await this.prisma.user.findUnique({ where: { email: typed } })) ??
+      (await this.prisma.user.findUnique({ where: { email: typed.toLowerCase() } }))
+    );
   }
 
   private async issueTokens(user: User): Promise<AuthTokens> {
@@ -118,7 +195,10 @@ export class AuthService {
   }
 }
 
-export type SafeUser = Pick<User, 'id' | 'email' | 'fullName' | 'role' | 'isActive'>;
+export type SafeUser = Pick<
+  User,
+  'id' | 'email' | 'fullName' | 'role' | 'isActive' | 'modules' | 'mustChangePassword' | 'passwordResetRequestedAt'
+>;
 
 export function toSafeUser(user: User): SafeUser {
   return {
@@ -127,11 +207,14 @@ export function toSafeUser(user: User): SafeUser {
     fullName: user.fullName,
     role: user.role,
     isActive: user.isActive,
+    modules: user.role === UserRole.ADMIN ? Object.values(SystemModule) : user.modules,
+    mustChangePassword: user.mustChangePassword,
+    passwordResetRequestedAt: user.passwordResetRequestedAt,
   };
 }
 
 function hashToken(token: string): string {
-  return require('crypto').createHash('sha256').update(token).digest('hex');
+  return createHash('sha256').update(token).digest('hex');
 }
 
 function parseTtlToMs(ttl: string): number {

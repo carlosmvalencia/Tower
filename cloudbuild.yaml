@@ -35,6 +35,9 @@ steps:
       - tower-api
       - --image=us-east1-docker.pkg.dev/sandor-prod/sandor/tower-api:$BUILD_ID
       - --region=us-east1
+      # Quién puede avisar devoluciones (cuenta de servicio de la API de Sandor),
+      # para qué dirección debe estar firmado su token y de dónde se copian las fotos.
+      - --update-env-vars=SANDOR_SERVICE_ACCOUNT=sandor-api@sandor-prod.iam.gserviceaccount.com,SANDOR_AUDIENCE=https://tower-api-41401520286.us-east1.run.app,SANDOR_BUCKET=sandor-uploads-sandor-prod
 
   # ========== Web ==========
   - id: web-install

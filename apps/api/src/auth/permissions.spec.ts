@@ -1,0 +1,83 @@
+import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { METHOD_METADATA } from '@nestjs/common/constants';
+import { MetadataScanner, Reflector } from '@nestjs/core';
+import { SystemModule, UserRole } from '@prisma/client';
+import { readdirSync } from 'fs';
+import { join } from 'path';
+import { MODULES_KEY } from './decorators/modules.decorator';
+import { ROLES_KEY } from './decorators/roles.decorator';
+import { RolesGuard } from './guards/roles.guard';
+
+type Controller = { name: string; prototype: Record<string, () => unknown> };
+
+const src = join(__dirname, '..');
+const controllers = (readdirSync(src, { recursive: true }) as string[])
+  .filter((f) => f.endsWith('.controller.ts'))
+  .flatMap((f) => Object.values(require(join(src, f))) as Controller[]);
+
+const routes = controllers.flatMap((c) =>
+  new MetadataScanner()
+    .getAllMethodNames(c.prototype)
+    .filter((m) => Reflect.hasMetadata(METHOD_METADATA, c.prototype[m]))
+    .map((m) => ({ id: `${c.name}.${m}`, controller: c, handler: c.prototype[m] })),
+);
+
+function access(id: string, role: UserRole, modules: SystemModule[]) {
+  const route = routes.find((r) => r.id === id)!;
+  const context = {
+    getHandler: () => route.handler,
+    getClass: () => route.controller,
+    switchToHttp: () => ({ getRequest: () => ({ user: { id: 'u', email: 'e', role, modules } }) }),
+  } as unknown as ExecutionContext;
+  return () => new RolesGuard(new Reflector()).canActivate(context);
+}
+
+describe('permisos por módulo', () => {
+  it('toda ruta declara su módulo, es solo de ADMIN o no usa este guard', () => {
+    const withoutGuard = ['AuthController', 'HealthController', 'SandorIntegrationController'];
+    const reflector = new Reflector();
+    const undeclared = routes
+      .filter((r) => !withoutGuard.includes(r.controller.name))
+      .filter((r) => {
+        const targets = [r.handler, r.controller] as never[];
+        const roles = reflector.getAllAndOverride<UserRole[]>(ROLES_KEY, targets);
+        const adminOnly = roles?.length === 1 && roles[0] === UserRole.ADMIN;
+        return !adminOnly && reflector.getAllAndOverride(MODULES_KEY, targets) === undefined;
+      })
+      .map((r) => r.id);
+    expect(routes.length).toBeGreaterThan(90);
+    expect(undeclared).toEqual([]);
+  });
+
+  const salidas = [SystemModule.DISPATCHES];
+
+  it.each([
+    'DispatchesController.list',
+    'DispatchesController.create',
+    'DispatchesController.confirm',
+    // consultas de apoyo que usa la pantalla de salidas
+    'CustomersController.options',
+    'CustomersController.listSites',
+    'ProductsController.list',
+    'UsersController.me',
+  ])('un operario con solo Salidas entra a %s', (id) => {
+    expect(access(id, UserRole.OPERARIO, salidas)()).toBe(true);
+  });
+
+  it.each(['ReceiptsController.list', 'ReceiptsController.create', 'StockController.summary', 'DashboardController.now', 'CustomersController.list'])(
+    'un operario con solo Salidas no entra a %s',
+    (id) => {
+      expect(access(id, UserRole.OPERARIO, salidas)).toThrow(ForbiddenException);
+    },
+  );
+
+  it('tener el módulo no salta el rol', () => {
+    expect(access('DispatchesController.cancel', UserRole.OPERARIO, salidas)).toThrow('rol');
+    expect(access('DispatchesController.cancel', UserRole.SUPERVISOR, salidas)()).toBe(true);
+    expect(access('ReceiptsController.cancel', UserRole.SUPERVISOR, salidas)).toThrow('módulo');
+  });
+
+  it('el ADMIN entra a todo aunque no tenga módulos', () => {
+    for (const r of routes) expect(access(r.id, UserRole.ADMIN, [])()).toBe(true);
+  });
+});

@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Plus, Pencil, KeyRound } from 'lucide-react';
 import { api } from '../lib/api';
-import { ROLE_LABELS, type Paginated, type User, type UserRole } from '../lib/types';
+import { apiError } from '../lib/errors';
+import { MODULES } from '../lib/modules';
+import { ROLE_LABELS, type Paginated, type SystemModule, type User, type UserRole } from '../lib/types';
 import { useAuthStore } from '../lib/auth-store';
 import { PageHeader } from '../components/PageHeader';
 import { Modal } from '../components/Modal';
@@ -15,6 +17,7 @@ interface FormValues {
   role: UserRole;
   password: string;
   isActive: boolean;
+  modules: SystemModule[];
 }
 
 const emptyForm: FormValues = {
@@ -23,6 +26,7 @@ const emptyForm: FormValues = {
   role: 'OPERARIO',
   password: '',
   isActive: true,
+  modules: [],
 };
 
 const ROLES: UserRole[] = ['ADMIN', 'SUPERVISOR', 'OPERARIO'];
@@ -44,7 +48,11 @@ export function UsersPage() {
       (await api.get<Paginated<User>>('/users', { params: { page, pageSize: 20, q: q || undefined } })).data,
   });
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormValues>({ defaultValues: emptyForm });
+  const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm<FormValues>({
+    defaultValues: emptyForm,
+  });
+  const role = watch('role');
+  const selected = watch('modules');
 
   const openCreate = () => {
     setEditing(null);
@@ -55,7 +63,14 @@ export function UsersPage() {
 
   const openEdit = (u: User) => {
     setEditing(u);
-    reset({ email: u.email, fullName: u.fullName, role: u.role, password: '', isActive: u.isActive });
+    reset({
+      email: u.email,
+      fullName: u.fullName,
+      role: u.role,
+      password: '',
+      isActive: u.isActive,
+      modules: u.role === 'ADMIN' ? [] : (u.modules ?? []),
+    });
     setFormError(null);
     setModalOpen(true);
   };
@@ -67,6 +82,7 @@ export function UsersPage() {
           email: values.email.trim(),
           fullName: values.fullName.trim(),
           role: values.role,
+          ...(values.role !== 'ADMIN' ? { modules: values.modules } : {}),
           isActive: values.isActive,
           ...(values.password ? { password: values.password } : {}),
         };
@@ -76,6 +92,7 @@ export function UsersPage() {
         email: values.email.trim(),
         fullName: values.fullName.trim(),
         role: values.role,
+        ...(values.role !== 'ADMIN' ? { modules: values.modules } : {}),
         ...(values.password ? { password: values.password } : {}),
       };
       return (await api.post<{ user: User; temporaryPassword: string | null }>('/users', payload)).data;
@@ -87,17 +104,29 @@ export function UsersPage() {
         setTempPassword({ email: result.user.email, password: result.temporaryPassword });
       }
     },
-    onError: (e: unknown) => {
-      const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      setFormError(msg ?? 'No se pudo guardar');
-    },
+    onError: (e: unknown) => setFormError(apiError(e, 'No se pudo guardar')),
   });
 
   const resetPassword = useMutation({
     mutationFn: async (u: User) =>
       (await api.post<{ email: string; temporaryPassword: string }>(`/users/${u.id}/reset-password`)).data,
-    onSuccess: (r) => setTempPassword({ email: r.email, password: r.temporaryPassword }),
+    onSuccess: (r) => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      setModalOpen(false);
+      setTempPassword({ email: r.email, password: r.temporaryPassword });
+    },
+    onError: (e: unknown) => alert(apiError(e, 'No se pudo generar la contraseña')),
   });
+  const askReset = (u: User) => {
+    if (confirm(`¿Generar una contraseña temporal para ${u.fullName}? La que tiene ahora dejará de servir.`)) {
+      resetPassword.mutate(u);
+    }
+  };
+
+  const access = (u: User) => {
+    if (u.role === 'ADMIN' || !u.modules || u.modules.length === MODULES.length) return 'Todos los módulos';
+    return MODULES.filter((m) => u.modules!.includes(m.key)).map((m) => m.label).join(', ') || 'Ninguno';
+  };
 
   const roleBadge = (role: UserRole) =>
     role === 'ADMIN' ? 'badge-blue' : role === 'SUPERVISOR' ? 'badge-cyan' : 'badge-gray';
@@ -106,7 +135,7 @@ export function UsersPage() {
     <div>
       <PageHeader
         title="Usuarios"
-        subtitle="Acceso al sistema y roles"
+        subtitle="Quién entra a Tower y qué puede usar"
         actions={
           <button className="btn-primary" onClick={openCreate}>
             <Plus size={16} className="mr-1" /> Nuevo
@@ -134,6 +163,7 @@ export function UsersPage() {
               <th className="px-4 py-3">Nombre</th>
               <th className="px-4 py-3">Email</th>
               <th className="px-4 py-3">Rol</th>
+              <th className="px-4 py-3">Módulos</th>
               <th className="px-4 py-3">Estado</th>
               <th className="px-4 py-3" />
             </tr>
@@ -141,11 +171,17 @@ export function UsersPage() {
           <tbody>
             {data?.items.map((u) => (
               <tr key={u.id} className="border-t border-slate-100">
-                <td className="px-4 py-3 font-medium">{u.fullName}</td>
+                <td className="px-4 py-3 font-medium">
+                  {u.fullName}
+                  {u.passwordResetRequestedAt && (
+                    <div><span className="badge-yellow">Olvidó su contraseña</span></div>
+                  )}
+                </td>
                 <td className="px-4 py-3">{u.email}</td>
                 <td className="px-4 py-3">
                   <span className={roleBadge(u.role)}>{ROLE_LABELS[u.role]}</span>
                 </td>
+                <td className="px-4 py-3 text-slate-600 max-w-xs">{access(u)}</td>
                 <td className="px-4 py-3">
                   {u.isActive ? <span className="badge-green">Activo</span> : <span className="badge-gray">Inactivo</span>}
                 </td>
@@ -153,7 +189,7 @@ export function UsersPage() {
                   {u.id !== currentUser?.id && (
                     <button
                       className="btn-secondary"
-                      onClick={() => resetPassword.mutate(u)}
+                      onClick={() => askReset(u)}
                       title="Generar contraseña temporal"
                       aria-label={`Resetear contraseña de ${u.fullName}`}
                     >
@@ -182,6 +218,8 @@ export function UsersPage() {
               {u.email}
               {!u.isActive ? ' · INACTIVO' : ''}
             </div>
+            <div className="text-xs text-slate-600 mt-1">{access(u)}</div>
+            {u.passwordResetRequestedAt && <span className="badge-yellow mt-2">Olvidó su contraseña</span>}
           </button>
         ))}
       </div>
@@ -218,11 +256,54 @@ export function UsersPage() {
                 className="input"
                 type="password"
                 placeholder={editing ? 'Dejar vacío para no cambiar' : 'Vacío = se genera temporal'}
-                {...register('password', { minLength: { value: editing ? 8 : 6, message: 'Muy corta' } })}
+                {...register('password', { minLength: { value: 8, message: 'Mínimo 8 caracteres' } })}
               />
               {errors.password && <p className="text-xs text-red-600 mt-1">{errors.password.message}</p>}
             </div>
           </div>
+          {role === 'ADMIN' ? (
+            <p className="text-sm text-slate-600">Un administrador tiene acceso a todos los módulos.</p>
+          ) : (
+            <fieldset>
+              <legend className="label">Módulos que puede usar *</legend>
+              <div className="border border-slate-200 rounded-md p-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
+                  {MODULES.map((m) => (
+                    <label key={m.key} className="flex items-center gap-2 text-sm py-1.5">
+                      <input
+                        type="checkbox"
+                        value={m.key}
+                        {...register('modules', {
+                          validate: (v, f) => f.role === 'ADMIN' || v.length > 0 || 'Marca al menos un módulo',
+                        })}
+                      />
+                      {m.label}
+                    </label>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="text-sm text-brand-700 mt-2"
+                  onClick={() =>
+                    setValue('modules', selected.length === MODULES.length ? [] : MODULES.map((m) => m.key))
+                  }
+                >
+                  {selected.length === MODULES.length ? 'Quitar todos' : 'Marcar todos'}
+                </button>
+              </div>
+              {errors.modules && <p className="text-xs text-red-600 mt-1">{errors.modules.message}</p>}
+            </fieldset>
+          )}
+          {editing && editing.id !== currentUser?.id && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => askReset(editing)}
+              disabled={resetPassword.isPending}
+            >
+              <KeyRound size={14} className="mr-2" /> Generar contraseña temporal
+            </button>
+          )}
           {editing && editing.id !== currentUser?.id && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" {...register('isActive')} /> Usuario activo
@@ -247,7 +328,7 @@ export function UsersPage() {
         {tempPassword && (
           <div className="space-y-3">
             <p className="text-sm text-slate-600">
-              Entrégala al usuario <strong>{tempPassword.email}</strong>. No se podrá volver a consultar.
+              Entrégala al usuario <strong>{tempPassword.email}</strong>. No se podrá volver a consultar. Al entrar, Tower le pedirá poner una propia.
             </p>
             <div className="rounded-md bg-slate-100 border border-slate-200 text-center text-xl font-mono py-3 select-all">
               {tempPassword.password}

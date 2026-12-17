@@ -12,7 +12,9 @@ import {
   type DashboardOverview,
   type DashboardTotals,
   type Environment,
+  type SystemModule,
 } from '../lib/types';
+import { useCan } from '../lib/modules';
 import { PageHeader } from '../components/PageHeader';
 import { DailyBars } from '../components/DailyBars';
 
@@ -301,15 +303,43 @@ function DaysTable({ days }: { days: DashboardOverview['days'] }) {
 
 // ---------- Ahora ----------
 
+interface ModuleLinkProps {
+  module: SystemModule;
+  to: string;
+  className: string;
+  children: React.ReactNode;
+}
+
+/** Enlace al módulo, o solo el texto si el usuario no lo tiene habilitado. */
+function ModuleLink({ module, to, className, children }: ModuleLinkProps) {
+  const can = useCan();
+  return can(module) ? (
+    <Link to={to} className={clsx(className, 'hover:underline')}>{children}</Link>
+  ) : (
+    <div className={className}>{children}</div>
+  );
+}
+
 function NowPanel({ data }: { data: DashboardNow }) {
+  const can = useCan();
   const { appointments: a, crossDock, returns, expiry, forklifts } = data;
   const unchecked = forklifts.filter((f) => !f.check);
   const unfit = forklifts.filter((f) => f.check?.status === 'NO_APTO');
 
-  const pending: { to: string; text: string; alert: boolean }[] = [
-    { to: '/inventory', alert: true, text: expiry.expired > 0 ? `${n(expiry.expired)} ${plural(expiry.expired, 'lote vencido', 'lotes vencidos')} con existencias` : '' },
-    { to: '/inventory', alert: false, text: expiry.soon > 0 ? `${n(expiry.soon)} ${plural(expiry.soon, 'lote vence', 'lotes vencen')} en los próximos 30 días` : '' },
+  const pending: { module: SystemModule; to: string; text: string; alert: boolean }[] = [
     {
+      module: 'RETURNS' as const,
+      to: '/returns',
+      alert: (returns.late ?? 0) > 0,
+      text: returns.expected
+        ? `${n(returns.expected)} ${plural(returns.expected, 'devolución', 'devoluciones')} en camino desde Sandor` +
+          (returns.late ? `, ${n(returns.late)} de días anteriores` : '')
+        : '',
+    },
+    { module: 'INVENTORY' as const, to: '/inventory', alert: true, text: expiry.expired > 0 ? `${n(expiry.expired)} ${plural(expiry.expired, 'lote vencido', 'lotes vencidos')} con existencias` : '' },
+    { module: 'INVENTORY' as const, to: '/inventory', alert: false, text: expiry.soon > 0 ? `${n(expiry.soon)} ${plural(expiry.soon, 'lote vence', 'lotes vencen')} en los próximos 30 días` : '' },
+    {
+      module: 'RETURNS' as const,
       to: '/returns',
       alert: returns.olderThan7Days > 0,
       text:
@@ -318,18 +348,18 @@ function NowPanel({ data }: { data: DashboardNow }) {
             (returns.olderThan7Days > 0 ? `, ${n(returns.olderThan7Days)} con más de 7 días` : '')
           : '',
     },
-    { to: '/crossdock', alert: false, text: crossDock.open > 0 ? `${n(crossDock.boxesPending)} cajas cross-dock por despachar en ${n(crossDock.open)} ${plural(crossDock.open, 'descargue', 'descargues')}` : '' },
-    ...unfit.map((f) => ({ to: `/maintenance/checks/${f.check!.id}`, alert: true, text: `${f.name}: NO APTO en el chequeo de hoy` })),
-    { to: '/maintenance/checks/new', alert: true, text: unchecked.length > 0 ? `Sin chequeo preoperativo hoy: ${unchecked.map((f) => f.name).join(', ')}` : '' },
-    { to: '/maintenance', alert: true, text: data.maintenanceOverdue > 0 ? `${n(data.maintenanceOverdue)} ${plural(data.maintenanceOverdue, 'mantenimiento vencido', 'mantenimientos vencidos')}` : '' },
+    { module: 'CROSSDOCK' as const, to: '/crossdock', alert: false, text: crossDock.open > 0 ? `${n(crossDock.boxesPending)} cajas cross-dock por despachar en ${n(crossDock.open)} ${plural(crossDock.open, 'descargue', 'descargues')}` : '' },
+    ...unfit.map((f) => ({ module: 'MAINTENANCE' as const, to: `/maintenance/checks/${f.check!.id}`, alert: true, text: `${f.name}: NO APTO en el chequeo de hoy` })),
+    { module: 'MAINTENANCE' as const, to: '/maintenance/checks/new', alert: true, text: unchecked.length > 0 ? `Sin chequeo preoperativo hoy: ${unchecked.map((f) => f.name).join(', ')}` : '' },
+    { module: 'MAINTENANCE' as const, to: '/maintenance', alert: true, text: data.maintenanceOverdue > 0 ? `${n(data.maintenanceOverdue)} ${plural(data.maintenanceOverdue, 'mantenimiento vencido', 'mantenimientos vencidos')}` : '' },
   ].filter((i) => i.text);
 
   return (
     <div className="grid lg:grid-cols-3 gap-4">
       <div className="card p-4">
-        <Link to="/storage/occupancy" className="font-semibold text-sm text-slate-900 hover:underline">
+        <ModuleLink module="STORAGE" to="/storage/occupancy" className="font-semibold text-sm text-slate-900">
           Ocupación de bodegas
-        </Link>
+        </ModuleLink>
         <ul className="mt-3 space-y-3">
           {ENVIRONMENTS.map((env) => {
             const o = data.occupancy[env];
@@ -358,9 +388,9 @@ function NowPanel({ data }: { data: DashboardNow }) {
       </div>
 
       <div className="card p-4">
-        <Link to="/appointments" className="font-semibold text-sm text-slate-900 hover:underline">
+        <ModuleLink module="APPOINTMENTS" to="/appointments" className="font-semibold text-sm text-slate-900">
           Citas de hoy
-        </Link>
+        </ModuleLink>
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
           {(
             [
@@ -388,7 +418,11 @@ function NowPanel({ data }: { data: DashboardNow }) {
           <ul className="mt-2 -mx-2">
             {pending.map((item) => (
               <li key={item.text}>
-                <Link to={item.to} className="flex items-center gap-2 px-2 py-1.5 rounded text-sm text-slate-700 hover:bg-slate-50">
+                <ModuleLink
+                  module={item.module}
+                  to={item.to}
+                  className="flex items-center gap-2 px-2 py-1.5 rounded text-sm text-slate-700"
+                >
                   {item.alert ? (
                     <AlertTriangle size={15} className="text-red-600 shrink-0" aria-label="Atención" />
                   ) : (
@@ -397,8 +431,8 @@ function NowPanel({ data }: { data: DashboardNow }) {
                     </span>
                   )}
                   <span className="flex-1">{item.text}</span>
-                  <ChevronRight size={15} className="text-slate-400 shrink-0" />
-                </Link>
+                  {can(item.module) && <ChevronRight size={15} className="text-slate-400 shrink-0" />}
+                </ModuleLink>
               </li>
             ))}
           </ul>

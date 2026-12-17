@@ -4,6 +4,7 @@ import { TareKind, UserRole } from '@prisma/client';
 import { IsBoolean, IsEnum, IsNumber, IsObject, IsOptional, IsString, Min, MinLength } from 'class-validator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { AnyModule, RequireModules } from '../auth/decorators/modules.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from './settings.service';
@@ -51,6 +52,7 @@ class UpdateTareTypeDto {
 @ApiTags('settings')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
+@RequireModules('SETTINGS')
 @Controller('settings')
 export class SettingsController {
   constructor(
@@ -71,6 +73,7 @@ export class SettingsController {
 
   // ---------- Tipos de tara ----------
 
+  @AnyModule()
   @Get('tare-types')
   listTareTypes() {
     return this.prisma.tareType.findMany({ orderBy: [{ kind: 'asc' }, { name: 'asc' }] });

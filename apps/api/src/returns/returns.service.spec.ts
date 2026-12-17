@@ -3,8 +3,8 @@ import { CreateReturnDto } from './dto/return.dto';
 import { transitionError } from './return-flow';
 import { ReturnsService } from './returns.service';
 
-const operario = { id: 'u1', email: 'op@x.co', role: UserRole.OPERARIO };
-const supervisor = { id: 'u2', email: 'sup@x.co', role: UserRole.SUPERVISOR };
+const operario = { id: 'u1', email: 'op@x.co', role: UserRole.OPERARIO, modules: [] };
+const supervisor = { id: 'u2', email: 'sup@x.co', role: UserRole.SUPERVISOR, modules: [] };
 const foto = { buffer: Buffer.from('x'), originalname: 'a.jpg', mimetype: 'image/jpeg' } as Express.Multer.File;
 
 const valid = {

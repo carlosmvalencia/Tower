@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { AdjustmentDirection, Environment, Prisma, ReceiptStatus, ReturnReason, ReturnStatus } from '@prisma/client';
+import { AdjustmentDirection, Environment, ExpectedReturn, ExpectedReturnStatus, Prisma, ReceiptStatus, ReturnReason, ReturnStatus } from '@prisma/client';
 import { AuthenticatedUser } from '../auth/types';
 import { localDayRange } from '../common/local-time';
 import { buildPaginatedResult } from '../common/pagination.dto';
@@ -7,6 +7,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { ChangeReturnStatusDto, CreateReturnDto, ListReturnsQueryDto, UpdateReturnDto } from './dto/return.dto';
 import { transitionError } from './return-flow';
+
+/** Autor de los registros que llegan de Sandor. La web lo usa para rotularlos. */
+export const SANDOR = 'Sandor';
 
 const listInclude = {
   customer: { select: { id: true, code: true, name: true } },
@@ -109,18 +112,26 @@ export class ReturnsService {
     const fields = toFields(dto);
     await this.validate(fields);
     const byName = await this.userName(user);
+    const expected = dto.expectedReturnId ? await this.pendingExpected(dto.expectedReturnId) : null;
 
     const keys: string[] = [];
     try {
       for (const f of files) {
         keys.push(await this.storage.save('returns', f.buffer, f.originalname, f.mimetype));
       }
-      const id = await this.createWithCode({
-        ...fields,
-        createdById: user.id,
-        photos: { create: keys.map((key) => ({ key, createdById: user.id })) },
-        events: { create: { toStatus: ReturnStatus.EN_BODEGA, note: 'Ingreso a bodega', byName, byId: user.id } },
-      });
+      const entry = { toStatus: ReturnStatus.EN_BODEGA, note: 'Ingreso a bodega', byName, byId: user.id };
+      const photos = keys.map((key) => ({ key, createdById: user.id as string | null }));
+      const id = await this.createWithCode(
+        {
+          ...fields,
+          createdById: user.id,
+          photos: {
+            create: expected?.photoKey ? [{ key: expected.photoKey, createdById: null }, ...photos] : photos,
+          },
+          events: { create: expected ? [sandorEvent(expected), entry] : entry },
+        },
+        expected && { record: expected, byName },
+      );
       return await this.findById(id);
     } catch (e) {
       // Sin registro en la base, las fotos quedarían huérfanas en el bucket.
@@ -156,6 +167,7 @@ export class ReturnsService {
         where: { id, status: ReturnStatus.EN_BODEGA },
         data: after,
       });
+      if (before.customerId !== after.customerId) await relinkCustomer(tx, id, after.customerId);
       if (count === 0) throw new BadRequestException('La devolución cambió de estado — recarga la página');
       await tx.returnEvent.create({
         data: {
@@ -258,16 +270,48 @@ export class ReturnsService {
     }
   }
 
-  private async createWithCode(data: Omit<Prisma.ReturnRecordUncheckedCreateInput, 'code'>): Promise<string> {
+  private async pendingExpected(id: string): Promise<ExpectedReturn> {
+    const expected = await this.prisma.expectedReturn.findUnique({ where: { id } });
+    if (!expected) throw new NotFoundException('La devolución en camino no existe');
+    if (expected.status !== ExpectedReturnStatus.PENDIENTE) throw new BadRequestException(ALREADY_CLOSED);
+    return expected;
+  }
+
+  private async createWithCode(
+    data: Omit<Prisma.ReturnRecordUncheckedCreateInput, 'code'>,
+    expected: { record: ExpectedReturn; byName: string } | null,
+  ): Promise<string> {
     for (let attempt = 1; ; attempt++) {
       const last = await this.prisma.returnRecord.findFirst({ orderBy: { code: 'desc' }, select: { code: true } });
       const next = last ? Number(last.code.slice(3)) + 1 : 1;
       try {
-        const created = await this.prisma.returnRecord.create({
-          data: { ...data, code: `DV-${String(next).padStart(5, '0')}` },
-          select: { id: true },
+        return await this.prisma.$transaction(async (tx) => {
+          const created = await tx.returnRecord.create({
+            data: { ...data, code: `DV-${String(next).padStart(5, '0')}` },
+            select: { id: true },
+          });
+          if (expected) {
+            // El filtro por estado evita recibir dos veces la misma guía.
+            const { count } = await tx.expectedReturn.updateMany({
+              where: { id: expected.record.id, status: ExpectedReturnStatus.PENDIENTE },
+              data: {
+                status: ExpectedReturnStatus.RECIBIDA,
+                returnId: created.id,
+                customerId: data.customerId,
+                closedAt: new Date(),
+                closedBy: expected.byName,
+              },
+            });
+            if (count === 0) throw new BadRequestException(ALREADY_CLOSED);
+            // Solo se aprende el cliente la primera vez; después lo corrige un supervisor.
+            await tx.sandorCustomerLink.upsert({
+              where: { sandorCustomerId: expected.record.sandorCustomerId },
+              create: { sandorCustomerId: expected.record.sandorCustomerId, customerId: data.customerId },
+              update: {},
+            });
+          }
+          return created.id;
         });
-        return created.id;
       } catch (e) {
         // Otra persona tomó el mismo consecutivo al tiempo.
         const taken = e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
@@ -280,6 +324,40 @@ export class ReturnsService {
     const found = await this.prisma.user.findUnique({ where: { id: user.id }, select: { fullName: true } });
     return found?.fullName ?? user.email;
   }
+}
+
+const ALREADY_CLOSED = 'Esa devolución en camino ya fue recibida o cerrada — recarga la página';
+
+/** Si la DV vino de Sandor, corregir el cliente también corrige el vínculo. */
+async function relinkCustomer(tx: Prisma.TransactionClient, returnId: string, customerId: string) {
+  const expected = await tx.expectedReturn.findUnique({ where: { returnId } });
+  if (!expected) return;
+  await tx.expectedReturn.update({ where: { id: expected.id }, data: { customerId } });
+  await tx.sandorCustomerLink.upsert({
+    where: { sandorCustomerId: expected.sandorCustomerId },
+    create: { sandorCustomerId: expected.sandorCustomerId, customerId },
+    update: { customerId },
+  });
+}
+
+/** Primer registro del historial: lo que pasó en la entrega, según Sandor. */
+function sandorEvent(e: ExpectedReturn) {
+  return {
+    fromStatus: ReturnStatus.EN_BODEGA,
+    toStatus: ReturnStatus.EN_BODEGA,
+    reference: e.guide,
+    note: [
+      `${e.partial ? 'Entrega parcial' : 'Rechazada'} en ${e.pointName} (${e.customerName})`,
+      `Motivo: ${e.reasonText}`,
+      e.driverName && `Conductor: ${e.driverName}`,
+      e.vehiclePlate && `Placa: ${e.vehiclePlate}`,
+      `La guía llevaba ${e.guideUnits} unidades`,
+    ]
+      .filter(Boolean)
+      .join('. '),
+    byName: SANDOR,
+    createdAt: e.occurredAt,
+  };
 }
 
 function assertImages(files: Express.Multer.File[] | undefined) {

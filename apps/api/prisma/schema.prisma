@@ -17,20 +17,60 @@ enum UserRole {
   OPERARIO
 }
 
+// Módulos de Tower que se habilitan por usuario. El ADMIN los tiene todos.
+enum SystemModule {
+  DASHBOARD
+  APPOINTMENTS
+  RECEIPTS
+  DISPATCHES
+  CROSSDOCK
+  RETURNS
+  STORAGE
+  MAINTENANCE
+  INVENTORY
+  ADJUSTMENTS
+  CUSTOMERS
+  PRODUCTS
+  IMPORT
+  SETTINGS
+}
+
 model User {
-  id           String    @id @default(cuid())
-  email        String    @unique
+  id           String         @id @default(cuid())
+  email        String         @unique
   passwordHash String
   fullName     String
-  role         UserRole  @default(OPERARIO)
-  isActive     Boolean   @default(true)
-  lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  role         UserRole       @default(OPERARIO)
+  isActive     Boolean        @default(true)
+  modules      SystemModule[] @default([])
 
-  refreshTokens RefreshToken[]
+  // La clave la puso otra persona (administrador): debe cambiarla al entrar.
+  mustChangePassword       Boolean   @default(false)
+  // Pidió ayuda en "Olvidé mi contraseña" y aún no la ha cambiado.
+  passwordResetRequestedAt DateTime?
+
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  refreshTokens       RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
 
   @@index([role])
+}
+
+// Enlace de "Olvidé mi contraseña": un solo uso y vence a los 30 minutos.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model RefreshToken {
@@ -92,6 +132,8 @@ model Customer {
   storageDays       StorageDay[]
   dockAppointments  DockAppointment[]
   returns           ReturnRecord[]
+  expectedReturns   ExpectedReturn[]
+  sandorLinks       SandorCustomerLink[]
 }
 
 // Sede del cliente: destino de las salidas de mercancía.
@@ -274,13 +316,13 @@ model Pallet {
 
 // Una pesada: referencia + lote + pesos (o unidades).
 model ReceiptLine {
-  id        String  @id @default(cuid())
-  receiptId String
-  palletId  String?
-  productId String
-  lotCode   String
+  id         String    @id @default(cuid())
+  receiptId  String
+  palletId   String?
+  productId  String
+  lotCode    String
   expiryDate DateTime?
-  lotId     String? // se fija al confirmar la recepción
+  lotId      String? // se fija al confirmar la recepción
 
   // Productos por KG:
   grossKg     Decimal? @db.Decimal(10, 2) // bruto (con canastillas y estiba)
@@ -328,9 +370,9 @@ model StockMovement {
   qty       Decimal           @db.Decimal(12, 2)
   reference String? // documento origen legible, ej. "Entrada EM-0001"
 
-  receiptLineId  String? @unique
-  dispatchLineId String? @unique
-  adjustmentId   String? @unique
+  receiptLineId  String?  @unique
+  dispatchLineId String?  @unique
+  adjustmentId   String?  @unique
   createdById    String?
   createdAt      DateTime @default(now())
 
@@ -357,15 +399,15 @@ enum DispatchStatus {
 }
 
 model Dispatch {
-  id          String         @id @default(cuid())
-  code        String         @unique // SM-0001
-  customerId  String
-  siteId      String?
-  status      DispatchStatus @default(DRAFT)
-  dispatchedAt DateTime      @default(now())
-  notes       String?
-  confirmedAt DateTime?
-  createdById String?
+  id           String         @id @default(cuid())
+  code         String         @unique // SM-0001
+  customerId   String
+  siteId       String?
+  status       DispatchStatus @default(DRAFT)
+  dispatchedAt DateTime       @default(now())
+  notes        String?
+  confirmedAt  DateTime?
+  createdById  String?
 
   customer Customer       @relation(fields: [customerId], references: [id])
   site     CustomerSite?  @relation(fields: [siteId], references: [id])
@@ -381,11 +423,11 @@ model Dispatch {
 }
 
 model DispatchLine {
-  id         String  @id @default(cuid())
+  id         String   @id @default(cuid())
   dispatchId String
   productId  String
   lotId      String
-  qty        Decimal @db.Decimal(12, 2) // kg o unidades según el producto
+  qty        Decimal  @db.Decimal(12, 2) // kg o unidades según el producto
   notes      String?
   createdAt  DateTime @default(now())
 
@@ -503,7 +545,7 @@ model StorageDay {
   // Cargue/descargue: por defecto kgIn+kgOut; este campo lo sobreescribe.
   kgHandledOverride Decimal? @db.Decimal(12, 2)
   // Nivelación de temperatura (solo congelado, cuando llega fuera de rango).
-  kgLeveled Decimal @default(0) @db.Decimal(12, 2)
+  kgLeveled         Decimal  @default(0) @db.Decimal(12, 2)
 
   note       String?
   invoiceRef String? // No. de factura cuando el día ya se facturó
@@ -530,14 +572,14 @@ enum CrossDockStatus {
 }
 
 model CrossDockReceipt {
-  id         String          @id @default(cuid())
-  code       String          @unique // CD-0001
-  customerId String
-  status     CrossDockStatus @default(OPEN)
-  arrivedAt  DateTime        @default(now())
-  boxesIn    Int
-  grossKg    Decimal?        @db.Decimal(10, 2)
-  notes      String?
+  id          String          @id @default(cuid())
+  code        String          @unique // CD-0001
+  customerId  String
+  status      CrossDockStatus @default(OPEN)
+  arrivedAt   DateTime        @default(now())
+  boxesIn     Int
+  grossKg     Decimal?        @db.Decimal(10, 2)
+  notes       String?
   createdById String?
 
   customer   Customer            @relation(fields: [customerId], references: [id])
@@ -583,18 +625,18 @@ enum AssetCategory {
 }
 
 model Asset {
-  id       String        @id @default(cuid())
-  code     String        @unique // EQ-0001
-  name     String // ej. "Montacargas Toyota 2.5T"
-  category AssetCategory
-  brand    String?
-  model    String?
-  serial   String?
+  id        String        @id @default(cuid())
+  code      String        @unique // EQ-0001
+  name      String // ej. "Montacargas Toyota 2.5T"
+  category  AssetCategory
+  brand     String?
+  model     String?
+  serial    String?
   // Horómetro actual (montacargas/estibadores eléctricos — horas de uso)
-  horometer Decimal?     @db.Decimal(10, 1)
+  horometer Decimal?      @db.Decimal(10, 1)
   location  String? // ej. "Cuarto congelado 1", "Patio de maniobras"
   notes     String?
-  isActive  Boolean      @default(true)
+  isActive  Boolean       @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -706,11 +748,11 @@ model PreOpCheckItem {
 }
 
 model MaintenancePart {
-  id            String  @id @default(cuid())
+  id            String   @id @default(cuid())
   maintenanceId String
   name          String
-  quantity      Decimal @default(1) @db.Decimal(10, 2)
-  unitPrice     Decimal @default(0) @db.Decimal(12, 2)
+  quantity      Decimal  @default(1) @db.Decimal(10, 2)
+  unitPrice     Decimal  @default(0) @db.Decimal(12, 2)
   createdAt     DateTime @default(now())
 
   maintenance Maintenance @relation(fields: [maintenanceId], references: [id], onDelete: Cascade)
@@ -808,6 +850,8 @@ enum ReturnReason {
   TEMPERATURA
   VENCIMIENTO
   CALIDAD
+  FUERA_HORARIO
+  DOCUMENTOS // factura, orden de compra o aviso de despacho
   OTRO
 }
 
@@ -847,10 +891,11 @@ model ReturnRecord {
   notes        String?
   createdById  String?
 
-  customer Customer      @relation(fields: [customerId], references: [id])
-  site     CustomerSite? @relation(fields: [siteId], references: [id])
+  customer Customer        @relation(fields: [customerId], references: [id])
+  site     CustomerSite?   @relation(fields: [siteId], references: [id])
   events   ReturnEvent[]
   photos   Photo[]
+  expected ExpectedReturn?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -858,6 +903,69 @@ model ReturnRecord {
   @@index([customerId])
   @@index([status])
   @@index([receivedAt])
+}
+
+enum ExpectedReturnStatus {
+  PENDIENTE // viene en el vehículo, bodega no la ha recibido
+  RECIBIDA // ya tiene su DV
+  DESCARTADA // no llegó mercancía (lo decide un supervisor)
+  CANCELADA // en Sandor la guía dejó de estar rechazada o parcial
+}
+
+// Devolución en camino: una guía de Sandor que el cliente rechazó o recibió
+// parcial. Bodega la recibe y ahí nace la DV. Una guía con varios ambientes
+// genera una por ambiente, porque entran a bodegas distintas.
+model ExpectedReturn {
+  id           String               @id @default(cuid())
+  ref          String               @unique // guía de Sandor + ambiente
+  sandorLineId String
+  lineState    String // REJECTED, PARTIAL o CANCELLED: lo último que informó Sandor
+  lineVersion  DateTime // fecha de ese cambio en Sandor; descarta avisos viejos
+  status       ExpectedReturnStatus @default(PENDIENTE)
+
+  guide            String
+  partial          Boolean
+  customerId       String? // null: no se pudo identificar el cliente en Tower
+  sandorCustomerId String
+  customerName     String
+  pointName        String
+  environment      Environment?
+  guideUnits       Int // unidades de la guía en ese ambiente, no las devueltas
+  reason           ReturnReason
+  reasonText       String
+  vehiclePlate     String?
+  driverName       String?
+  occurredAt       DateTime
+  sourcePhotoKey   String? // foto del conductor en el almacenamiento de Sandor
+  photoKey         String? // su copia en el de Tower
+
+  returnId  String?   @unique
+  closedAt  DateTime?
+  closedBy  String?
+  closeNote String?
+
+  customer     Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  returnRecord ReturnRecord? @relation(fields: [returnId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([sandorLineId])
+  @@index([status])
+  @@index([customerId])
+}
+
+// Cliente de Sandor ↔ cliente de Tower. Se aprende al recibir la primera
+// devolución de un cliente que no se pudo identificar por NIT o nombre.
+model SandorCustomerLink {
+  sandorCustomerId String   @id
+  customerId       String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
 }
 
 // Historial de la devolución: solo se agrega, nunca se edita ni se borra.

@@ -1,10 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { UserRole } from '@prisma/client';
-import { IsBoolean, IsEmail, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
+import { SystemModule, UserRole } from '@prisma/client';
+import { NormalizeEmail } from '../../common/transforms';
+import { ArrayUnique, IsArray, IsBoolean, IsEmail, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class UpdateUserDto {
   @ApiPropertyOptional()
   @IsOptional()
+  @NormalizeEmail()
   @IsEmail()
   email?: string;
 
@@ -18,6 +20,13 @@ export class UpdateUserDto {
   @IsOptional()
   @IsEnum(UserRole)
   role?: UserRole;
+
+  @ApiPropertyOptional({ enum: SystemModule, isArray: true, description: 'Módulos habilitados. El ADMIN los tiene todos.' })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsEnum(SystemModule, { each: true })
+  modules?: SystemModule[];
 
   @ApiPropertyOptional()
   @IsOptional()

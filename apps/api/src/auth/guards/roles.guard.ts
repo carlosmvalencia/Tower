@@ -1,21 +1,34 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { UserRole } from '@prisma/client';
+import { SystemModule, UserRole } from '@prisma/client';
+import { MODULES_KEY } from '../decorators/modules.decorator';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 import { AuthenticatedUser } from '../types';
 
+/**
+ * Permisos por rol (@Roles) y por módulo (@RequireModules / @AnyModule).
+ * Una ruta sin módulo declarado queda solo para el ADMIN: olvidar el
+ * decorador cierra el acceso en vez de abrirlo.
+ */
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const required = this.reflector.getAllAndOverride<UserRole[]>(ROLES_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (!required || required.length === 0) return true;
+    const { user } = context.switchToHttp().getRequest<{ user?: AuthenticatedUser }>();
+    if (!user) return false;
+    if (user.role === UserRole.ADMIN) return true;
 
-    const { user } = context.switchToHttp().getRequest<{ user: AuthenticatedUser }>();
-    return !!user && required.includes(user.role);
+    const targets = [context.getHandler(), context.getClass()];
+    const roles = this.reflector.getAllAndOverride<UserRole[]>(ROLES_KEY, targets);
+    if (roles?.length && !roles.includes(user.role)) {
+      throw new ForbiddenException('Tu rol no permite hacer esto');
+    }
+
+    const modules = this.reflector.getAllAndOverride<SystemModule[]>(MODULES_KEY, targets);
+    if (!modules || (modules.length > 0 && !modules.some((m) => user.modules.includes(m)))) {
+      throw new ForbiddenException('No tienes habilitado este módulo. Pídeselo a un administrador');
+    }
+    return true;
   }
 }

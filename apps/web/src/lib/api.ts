@@ -39,7 +39,7 @@ api.interceptors.response.use(
   async (error: AxiosError) => {
     const original = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
     const status = error.response?.status;
-    const isAuthEndpoint = original?.url?.startsWith('/auth/');
+    const isAuthEndpoint = original?.url === '/auth/login';
 
     if (status === 401 && original && !original._retry && !isAuthEndpoint) {
       original._retry = true;

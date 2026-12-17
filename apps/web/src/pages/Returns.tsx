@@ -12,6 +12,7 @@ import {
   type Paginated,
   type ReturnSummary,
 } from '../lib/types';
+import { ExpectedReturns } from '../components/ExpectedReturns';
 import { PageHeader } from '../components/PageHeader';
 import { Pagination } from '../components/Pagination';
 import { ReturnStatusBadge } from '../components/ReturnStatusBadge';
@@ -51,6 +52,8 @@ export function ReturnsPage() {
           </Link>
         }
       />
+
+      <ExpectedReturns />
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 mb-4">
         <input

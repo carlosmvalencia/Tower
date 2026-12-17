@@ -13,6 +13,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { RequireModules } from '../auth/decorators/modules.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../auth/types';
 import { PreOpService } from './preop.service';
@@ -23,6 +24,7 @@ const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 @ApiTags('preop-checks')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
+@RequireModules('MAINTENANCE')
 @Controller('preop-checks')
 export class PreOpController {
   constructor(private readonly preop: PreOpService) {}

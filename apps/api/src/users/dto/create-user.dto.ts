@@ -1,9 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { UserRole } from '@prisma/client';
-import { IsEmail, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
+import { SystemModule, UserRole } from '@prisma/client';
+import { NormalizeEmail } from '../../common/transforms';
+import { ArrayUnique, IsArray, IsEmail, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class CreateUserDto {
   @ApiProperty()
+  @NormalizeEmail()
   @IsEmail()
   email!: string;
 
@@ -16,13 +18,20 @@ export class CreateUserDto {
   @IsEnum(UserRole)
   role!: UserRole;
 
+  @ApiPropertyOptional({ enum: SystemModule, isArray: true, description: 'Módulos habilitados. El ADMIN los tiene todos.' })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsEnum(SystemModule, { each: true })
+  modules?: SystemModule[];
+
   /**
    * Si no se especifica, el backend genera una contraseña temporal aleatoria
    * y la devuelve UNA SOLA VEZ en la respuesta para entregársela al usuario.
    */
-  @ApiPropertyOptional({ minLength: 6 })
+  @ApiPropertyOptional({ minLength: 8 })
   @IsOptional()
   @IsString()
-  @MinLength(6)
+  @MinLength(8)
   password?: string;
 }

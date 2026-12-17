@@ -20,6 +20,8 @@ import { MaintenanceModule } from './maintenance/maintenance.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { ReturnsModule } from './returns/returns.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { MailModule } from './mail/mail.module';
+import { SandorModule } from './sandor/sandor.module';
 import { HealthController } from './health.controller';
 
 const staticModules =
@@ -39,6 +41,7 @@ const staticModules =
     ...staticModules,
     PrismaModule,
     StorageModule,
+    MailModule,
     AuthModule,
     UsersModule,
     CustomersModule,
@@ -54,6 +57,7 @@ const staticModules =
     MaintenanceModule,
     AppointmentsModule,
     ReturnsModule,
+    SandorModule,
     DashboardModule,
   ],
   controllers: [HealthController],
