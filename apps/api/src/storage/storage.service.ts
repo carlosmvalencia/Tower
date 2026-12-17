@@ -121,9 +121,12 @@ export class StorageService implements OnModuleInit {
   async isReady(): Promise<boolean> {
     if (this.backend !== 'gcs') return true;
     try {
-      const [exists] = await this.gcs!.bucket(this.bucketName!).exists();
-      return exists;
-    } catch {
+      // Listar pide el mismo permiso que el servidor usa para guardar (objectAdmin);
+      // exists() pediría storage.buckets.get, que el servidor no tiene.
+      await this.gcs!.bucket(this.bucketName!).getFiles({ maxResults: 1, autoPaginate: false });
+      return true;
+    } catch (e) {
+      this.logger.warn(`Almacenamiento no disponible: ${(e as Error).message}`);
       return false;
     }
   }
