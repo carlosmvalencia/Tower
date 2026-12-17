@@ -13,6 +13,8 @@ const include = { customer: { select: { id: true, code: true, name: true } } };
 
 @Injectable()
 export class ExpectedReturnsService {
+  private readonly recovering = new Map<string, Promise<string | null>>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
@@ -148,6 +150,38 @@ export class ExpectedReturnsService {
     return copied?.photoKey ?? (await this.storage.copyFrom(bucket, source, 'returns'));
   }
 
+  /**
+   * Copia la foto del conductor si no se pudo cuando llegó el aviso (por
+   * ejemplo, si el almacenamiento de Tower no estaba disponible).
+   */
+  private recoverPhoto(e: ExpectedReturn): Promise<string | null> {
+    // Las de una misma guía se piden juntas: una sola copia para todas.
+    const source = e.sourcePhotoKey ?? '';
+    let pending = this.recovering.get(source);
+    if (!pending) {
+      pending = this.copyMissingPhoto(e).finally(() => this.recovering.delete(source));
+      this.recovering.set(source, pending);
+    }
+    return pending;
+  }
+
+  private async copyMissingPhoto(e: ExpectedReturn): Promise<string | null> {
+    const bucket = this.config.get<string>('SANDOR_BUCKET');
+    if (!e.sourcePhotoKey || !bucket) return null;
+    try {
+      const key = await this.storage.copyFrom(bucket, e.sourcePhotoKey, 'returns');
+      if (!key) return null;
+      // Las de la misma guía comparten la foto.
+      await this.prisma.expectedReturn.updateMany({
+        where: { sourcePhotoKey: e.sourcePhotoKey, photoKey: null },
+        data: { photoKey: key },
+      });
+      return key;
+    } catch {
+      return null;
+    }
+  }
+
   // ---------- Bodega ----------
 
   async listPending() {
@@ -187,7 +221,8 @@ export class ExpectedReturnsService {
   }
 
   private async present<T extends ExpectedReturn>(e: T) {
-    const { sourcePhotoKey, photoKey, lineVersion, ...rest } = e;
+    const { sourcePhotoKey, lineVersion, ...rest } = e;
+    const photoKey = e.photoKey ?? (e.status === S.PENDIENTE ? await this.recoverPhoto(e) : null);
     return {
       ...rest,
       daysLate: e.status === S.PENDIENTE ? daysLate(e.occurredAt, new Date()) : 0,

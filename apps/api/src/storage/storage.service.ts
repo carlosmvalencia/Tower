@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Storage } from '@google-cloud/storage';
 import { randomUUID } from 'crypto';
@@ -58,7 +58,14 @@ export class StorageService implements OnModuleInit {
 
     if (this.backend === 'gcs') {
       const file = this.gcs!.bucket(this.bucketName!).file(key);
-      await file.save(buffer, { contentType: mimeType, resumable: false });
+      try {
+        await file.save(buffer, { contentType: mimeType, resumable: false });
+      } catch (e) {
+        this.logger.error(`No se pudo guardar ${key} en ${this.bucketName}: ${(e as Error).message}`);
+        throw new ServiceUnavailableException(
+          'No se pudo guardar el archivo. Intenta de nuevo en unos minutos y, si sigue fallando, avísale al administrador',
+        );
+      }
       return key;
     }
 
@@ -107,6 +114,17 @@ export class StorageService implements OnModuleInit {
     } catch (e) {
       if ((e as { code?: number }).code === 404) return null;
       throw e;
+    }
+  }
+
+  /** Si se puede guardar archivos. Para /health: así una falla de almacenamiento no pasa desapercibida. */
+  async isReady(): Promise<boolean> {
+    if (this.backend !== 'gcs') return true;
+    try {
+      const [exists] = await this.gcs!.bucket(this.bucketName!).exists();
+      return exists;
+    } catch {
+      return false;
     }
   }
 

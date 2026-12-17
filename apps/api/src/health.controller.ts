@@ -1,11 +1,15 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { PrismaService } from './prisma/prisma.service';
+import { StorageService } from './storage/storage.service';
 
 @ApiTags('health')
 @Controller('health')
 export class HealthController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
 
   @Get()
   async check() {
@@ -20,6 +24,7 @@ export class HealthController {
       status: db === 'up' ? 'ok' : 'degraded',
       service: 'tower-api',
       db,
+      storage: (await this.storage.isReady()) ? 'up' : 'down',
       timestamp: new Date().toISOString(),
     };
   }
