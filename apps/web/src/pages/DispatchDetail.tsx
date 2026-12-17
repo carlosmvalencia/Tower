@@ -163,7 +163,7 @@ export function DispatchDetailPage() {
         </div>
       </div>
 
-      <CancelledNotice {...dispatch} />
+      <CancelledNotice kind="salida" {...dispatch} />
 
       {actionError && (
         <div className="rounded-md bg-red-50 border border-red-200 text-red-800 text-sm p-3 mb-4 print:hidden">

@@ -131,9 +131,11 @@ export function CrossDockPage() {
               <span>
                 Salieron <strong>{r.boxesOut}</strong>
               </span>
-              <span className={r.boxesPending > 0 ? 'text-amber-700 font-semibold' : 'text-green-700'}>
-                Pendientes: {r.boxesPending}
-              </span>
+              {r.status !== 'CANCELLED' && (
+                <span className={r.boxesPending > 0 ? 'text-amber-700 font-semibold' : 'text-green-700'}>
+                  Pendientes: {r.boxesPending}
+                </span>
+              )}
             </div>
           </Link>
         ))}

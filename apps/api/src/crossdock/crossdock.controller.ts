@@ -20,6 +20,7 @@ import { RequireModules } from '../auth/decorators/modules.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../auth/types';
+import { CancelDto } from '../common/cancel.dto';
 import { CrossDockService } from './crossdock.service';
 import {
   AddDispatchDto,
@@ -100,9 +101,9 @@ export class CrossDockController {
     return this.crossdock.removePhoto(photoId);
   }
 
-  @Roles(UserRole.ADMIN, UserRole.SUPERVISOR)
+  @Roles(UserRole.ADMIN)
   @Post(':id/cancel')
-  cancel(@Param('id') id: string) {
-    return this.crossdock.cancel(id);
+  cancel(@Param('id') id: string, @Body() dto: CancelDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.crossdock.cancel(id, dto.reason, user);
   }
 }

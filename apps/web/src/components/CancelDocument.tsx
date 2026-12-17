@@ -6,19 +6,35 @@ import { apiError } from '../lib/errors';
 import { Modal } from './Modal';
 
 interface CancelButtonProps {
-  kind: 'entrada' | 'salida';
+  kind: keyof typeof TEXT;
   code: string;
   /** Ruta del documento en la API, ej. /receipts/abc */
   path: string;
-  status: 'DRAFT' | 'CONFIRMED' | 'CANCELLED';
+  status: 'DRAFT' | 'CONFIRMED' | 'OPEN' | 'CLOSED' | 'CANCELLED';
 }
 
-const EFFECT = {
-  entrada: 'La mercancía que sumó esta entrada se descontará del inventario.',
-  salida: 'La mercancía de esta salida volverá al inventario, a los mismos lotes.',
+const TEXT = {
+  entrada: {
+    action: 'Anular',
+    busy: 'Anulando…',
+    done: 'Anulada',
+    effect: 'La mercancía que sumó esta entrada se descontará del inventario.',
+  },
+  salida: {
+    action: 'Anular',
+    busy: 'Anulando…',
+    done: 'Anulada',
+    effect: 'La mercancía de esta salida volverá al inventario, a los mismos lotes.',
+  },
+  'cross-dock': {
+    action: 'Cancelar',
+    busy: 'Cancelando…',
+    done: 'Cancelado',
+    effect: 'Sus cajas y las salidas que tenga registradas dejarán de contar en el tablero.',
+  },
 };
 
-/** Botón de anular una entrada o salida. Solo lo ve el administrador. */
+/** Botón de anular una entrada o salida, o cancelar un cross-dock. Solo lo ve el administrador. */
 export function CancelButton({ kind, code, path, status }: CancelButtonProps) {
   const queryClient = useQueryClient();
   const isAdmin = useAuthStore((s) => s.user?.role === 'ADMIN');
@@ -35,6 +51,7 @@ export function CancelButton({ kind, code, path, status }: CancelButtonProps) {
   });
 
   if (!isAdmin || status === 'CANCELLED') return null;
+  const { action, busy, done, effect } = TEXT[kind];
 
   return (
     <>
@@ -47,9 +64,9 @@ export function CancelButton({ kind, code, path, status }: CancelButtonProps) {
           setOpen(true);
         }}
       >
-        Anular
+        {action}
       </button>
-      <Modal open={open} title={`Anular ${kind} ${code}`} onClose={() => setOpen(false)} size="sm">
+      <Modal open={open} title={`${action} ${kind} ${code}`} onClose={() => setOpen(false)} size="sm">
         <form
           className="space-y-4"
           onSubmit={(e) => {
@@ -58,8 +75,8 @@ export function CancelButton({ kind, code, path, status }: CancelButtonProps) {
           }}
         >
           <p className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-md p-3">
-            {status === 'CONFIRMED' ? EFFECT[kind] : `Esta ${kind} no se ha confirmado: el inventario no cambia.`} No se
-            borra: queda anulada con tu nombre y el motivo. Esto no se puede deshacer.
+            {status === 'DRAFT' ? `Esta ${kind} no se ha confirmado: el inventario no cambia.` : effect} No se borra: queda
+            como “{done}”, con tu nombre y el motivo. Esto no se puede deshacer.
           </p>
           <div>
             <label className="label" htmlFor="cancel-reason">Motivo *</label>
@@ -76,7 +93,7 @@ export function CancelButton({ kind, code, path, status }: CancelButtonProps) {
           </div>
           {cancel.error && (
             <div role="alert" className="rounded-md bg-red-50 border border-red-200 text-red-800 text-sm p-3">
-              {apiError(cancel.error, 'No se pudo anular')}
+              {apiError(cancel.error, `No se pudo ${action.toLowerCase()}`)}
             </div>
           )}
           <div className="flex justify-end gap-2">
@@ -84,7 +101,7 @@ export function CancelButton({ kind, code, path, status }: CancelButtonProps) {
               Volver
             </button>
             <button type="submit" className="btn-danger" disabled={cancel.isPending}>
-              {cancel.isPending ? 'Anulando…' : `Anular ${kind}`}
+              {cancel.isPending ? busy : `${action} ${kind}`}
             </button>
           </div>
         </form>
@@ -94,16 +111,17 @@ export function CancelButton({ kind, code, path, status }: CancelButtonProps) {
 }
 
 interface CancelledNoticeProps {
+  kind: keyof typeof TEXT;
   cancelledAt?: string | null;
   cancelledBy?: string | null;
   cancelReason?: string | null;
 }
 
-export function CancelledNotice({ cancelledAt, cancelledBy, cancelReason }: CancelledNoticeProps) {
+export function CancelledNotice({ kind, cancelledAt, cancelledBy, cancelReason }: CancelledNoticeProps) {
   if (!cancelledAt) return null;
   return (
     <div className="rounded-md bg-slate-100 border border-slate-300 text-slate-800 text-sm p-3 mb-4">
-      Anulada por {cancelledBy} el{' '}
+      {TEXT[kind].done} por {cancelledBy} el{' '}
       {new Date(cancelledAt).toLocaleString('es-CO', { dateStyle: 'long', timeStyle: 'short' })}
       <div className="break-words">Motivo: {cancelReason}</div>
     </div>

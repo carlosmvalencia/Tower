@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { ArrowLeft, Truck } from 'lucide-react';
 import { api } from '../lib/api';
 import { CROSSDOCK_STATUS_LABELS, type CrossDockReceipt, type Photo } from '../lib/types';
+import { CancelButton, CancelledNotice } from '../components/CancelDocument';
 import { Modal } from '../components/Modal';
 import { PhotoGallery } from '../components/PhotoGallery';
 
@@ -73,19 +74,24 @@ export function CrossDockDetailPage() {
             </span>
           </div>
         </div>
-        {active && receipt.boxesPending > 0 && (
-          <button
-            className="btn-primary"
-            onClick={() => {
-              reset({ boxesOut: String(receipt.boxesPending), destination: '', notes: '' });
-              setFormError(null);
-              setDispatchModal(true);
-            }}
-          >
-            <Truck size={16} className="mr-1" /> Registrar salida
-          </button>
-        )}
+        <div className="flex gap-2">
+          {active && receipt.boxesPending > 0 && (
+            <button
+              className="btn-primary"
+              onClick={() => {
+                reset({ boxesOut: String(receipt.boxesPending), destination: '', notes: '' });
+                setFormError(null);
+                setDispatchModal(true);
+              }}
+            >
+              <Truck size={16} className="mr-1" /> Registrar salida
+            </button>
+          )}
+          <CancelButton kind="cross-dock" code={receipt.code} path={`/crossdock/${id}`} status={receipt.status} />
+        </div>
       </div>
+
+      <CancelledNotice kind="cross-dock" {...receipt} />
 
       {/* Saldo de cajas */}
       <div className="grid grid-cols-3 gap-3 max-w-md mb-5">
@@ -97,7 +103,7 @@ export function CrossDockDetailPage() {
           <div className="text-2xl font-bold">{receipt.boxesOut}</div>
           <div className="text-xs text-slate-500">Salieron</div>
         </div>
-        <div className={`card p-3 text-center ${receipt.boxesPending > 0 ? 'border-amber-300 bg-amber-50' : 'border-green-300 bg-green-50'}`}>
+        <div className={`card p-3 text-center ${!active ? '' : receipt.boxesPending > 0 ? 'border-amber-300 bg-amber-50' : 'border-green-300 bg-green-50'}`}>
           <div className="text-2xl font-bold">{receipt.boxesPending}</div>
           <div className="text-xs text-slate-500">Pendientes</div>
         </div>

@@ -3,6 +3,7 @@ import { CrossDockStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { buildPaginatedResult, Paginated } from '../common/pagination.dto';
+import { AuthenticatedUser } from '../auth/types';
 import {
   AddDispatchDto,
   CreateCrossDockDto,
@@ -190,20 +191,25 @@ export class CrossDockService {
 
   // ---------- Cancelar ----------
 
-  async cancel(id: string) {
-    const receipt = await this.prisma.crossDockReceipt.findUnique({
-      where: { id },
-      include: { _count: { select: { dispatches: true } } },
+  /**
+   * Cancela el cross-dock en cualquier estado, también cerrado. No se borra:
+   * sus salidas quedan a la vista, pero dejan de contar en el tablero.
+   */
+  async cancel(id: string, reason: string, user: AuthenticatedUser) {
+    const author = await this.prisma.user.findUnique({ where: { id: user.id }, select: { fullName: true } });
+    // El filtro por estado conserva el autor y el motivo de la primera cancelación.
+    const { count } = await this.prisma.crossDockReceipt.updateMany({
+      where: { id, status: { not: CrossDockStatus.CANCELLED } },
+      data: {
+        status: CrossDockStatus.CANCELLED,
+        cancelledAt: new Date(),
+        cancelledBy: author?.fullName ?? user.email,
+        cancelReason: reason,
+      },
     });
-    if (!receipt) throw new NotFoundException('Descargue no encontrado');
-    if (receipt._count.dispatches > 0) {
-      throw new BadRequestException('El descargue ya tiene salidas — no se puede anular');
-    }
-    await this.prisma.crossDockReceipt.update({
-      where: { id },
-      data: { status: CrossDockStatus.CANCELLED },
-    });
-    return this.findById(id);
+    const receipt = await this.findById(id);
+    if (count === 0) throw new BadRequestException('El cross-dock ya está cancelado');
+    return receipt;
   }
 
   // ---------- Helpers ----------
@@ -212,7 +218,7 @@ export class CrossDockService {
     const receipt = await this.prisma.crossDockReceipt.findUnique({ where: { id } });
     if (!receipt) throw new NotFoundException('Descargue no encontrado');
     if (receipt.status === CrossDockStatus.CANCELLED) {
-      throw new BadRequestException('El descargue está anulado');
+      throw new BadRequestException('El cross-dock está cancelado');
     }
     return receipt;
   }

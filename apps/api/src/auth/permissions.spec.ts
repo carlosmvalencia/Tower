@@ -77,9 +77,9 @@ describe('permisos por módulo', () => {
     expect(access('ReturnsController.update', UserRole.SUPERVISOR, salidas)).toThrow('módulo');
   });
 
-  it('solo el ADMIN anula entradas y salidas', () => {
+  it('solo el ADMIN anula entradas y salidas, y cancela cross-docks', () => {
     const all = Object.values(SystemModule);
-    for (const id of ['ReceiptsController.cancel', 'DispatchesController.cancel']) {
+    for (const id of ['ReceiptsController.cancel', 'DispatchesController.cancel', 'CrossDockController.cancel']) {
       expect(access(id, UserRole.SUPERVISOR, all)).toThrow('rol');
       expect(access(id, UserRole.OPERARIO, all)).toThrow('rol');
     }

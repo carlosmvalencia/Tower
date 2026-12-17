@@ -592,6 +592,11 @@ model CrossDockReceipt {
   notes       String?
   createdById String?
 
+  // Cancelación: no se borra, queda quién, cuándo y por qué
+  cancelledAt  DateTime?
+  cancelledBy  String?
+  cancelReason String?
+
   customer   Customer            @relation(fields: [customerId], references: [id])
   dispatches CrossDockDispatch[]
   photos     Photo[]

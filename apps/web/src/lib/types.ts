@@ -194,6 +194,9 @@ export interface CrossDockReceipt {
   boxesIn: number;
   grossKg?: string | null;
   notes?: string | null;
+  cancelledAt?: string | null;
+  cancelledBy?: string | null;
+  cancelReason?: string | null;
   boxesOut: number;
   boxesPending: number;
   customer?: CustomerOption;
@@ -758,7 +761,7 @@ export const RECEIPT_STATUS_LABELS: Record<ReceiptStatus, string> = {
 export const CROSSDOCK_STATUS_LABELS: Record<CrossDockStatus, string> = {
   OPEN: 'Abierto',
   CLOSED: 'Cerrado',
-  CANCELLED: 'Anulado',
+  CANCELLED: 'Cancelado',
 };
 
 export const SERVICE_TYPE_LABELS: Record<CustomerServiceType, string> = {
