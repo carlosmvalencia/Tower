@@ -49,9 +49,16 @@ const REOPEN: Action = {
 const ACTIONS: Record<ReturnStatus, Action[]> = {
   EN_BODEGA: [
     {
+      to: 'LISTO_REDESPACHO',
+      label: 'Listo para redespacho',
+      className: 'btn-primary',
+      roles: ALL,
+      hint: 'Queda en bodega, alistada para volver a salir hacia el punto de entrega.',
+    },
+    {
       to: 'DEVUELTA_CLIENTE',
       label: 'Devolver al cliente',
-      className: 'btn-primary',
+      className: 'btn-secondary',
       roles: ALL,
       person: 'Quién recibe por parte del cliente',
       reference: 'Remisión de entrega',
@@ -93,6 +100,24 @@ const ACTIONS: Record<ReturnStatus, Action[]> = {
     },
     { to: 'EN_BODEGA', label: 'Revertir autorización', className: 'btn-secondary', roles: SUPERVISOR, noteRequired: true },
   ],
+  LISTO_REDESPACHO: [
+    {
+      to: 'REDESPACHADO',
+      label: 'Marcar redespachado',
+      className: 'btn-primary',
+      roles: ALL,
+      reference: 'Guía o remisión con la que sale',
+    },
+    {
+      to: 'EN_BODEGA',
+      label: 'Ya no se redespacha',
+      className: 'btn-secondary',
+      roles: ALL,
+      noteRequired: true,
+      hint: 'Vuelve a quedar en bodega, por definir.',
+    },
+  ],
+  REDESPACHADO: [REOPEN],
   DESTRUIDA: [REOPEN],
   DEVUELTA_CLIENTE: [REOPEN],
   REINTEGRADA: [REOPEN],

@@ -7,6 +7,8 @@ const classes: Record<ReturnStatus, string> = {
   DEVUELTA_CLIENTE: 'badge-green',
   REINTEGRADA: 'badge-blue',
   ANULADA: 'badge-gray',
+  LISTO_REDESPACHO: 'badge-cyan',
+  REDESPACHADO: 'badge-green',
 };
 
 export function ReturnStatusBadge({ status }: { status: ReturnStatus }) {

@@ -336,6 +336,7 @@ function NowPanel({ data }: { data: DashboardNow }) {
           (returns.late ? `, ${n(returns.late)} en mora` : '')
         : '',
     },
+    { module: 'RETURNS' as const, to: '/returns', alert: false, text: returns.toRedispatch ? `${n(returns.toRedispatch)} ${plural(returns.toRedispatch, 'devolución lista', 'devoluciones listas')} para redespacho` : '' },
     { module: 'INVENTORY' as const, to: '/inventory', alert: true, text: expiry.expired > 0 ? `${n(expiry.expired)} ${plural(expiry.expired, 'lote vencido', 'lotes vencidos')} con existencias` : '' },
     { module: 'INVENTORY' as const, to: '/inventory', alert: false, text: expiry.soon > 0 ? `${n(expiry.soon)} ${plural(expiry.soon, 'lote vence', 'lotes vencen')} en los próximos 30 días` : '' },
     {

@@ -95,6 +95,12 @@ describe('cambios de estado', () => {
     ['DESTRUCCION_AUTORIZADA', 'DESTRUIDA', UserRole.SUPERVISOR, { personName: 'Luis' }, null],
     ['DEVUELTA_CLIENTE', 'EN_BODEGA', UserRole.SUPERVISOR, { note: 'x' }, 'Solo un administrador'],
     ['DEVUELTA_CLIENTE', 'EN_BODEGA', UserRole.ADMIN, { note: 'error' }, null],
+    ['EN_BODEGA', 'LISTO_REDESPACHO', UserRole.OPERARIO, {}, null],
+    ['EN_BODEGA', 'REDESPACHADO', UserRole.ADMIN, {}, 'no está permitido'],
+    ['LISTO_REDESPACHO', 'REDESPACHADO', UserRole.OPERARIO, { reference: 'G-1001' }, null],
+    ['LISTO_REDESPACHO', 'EN_BODEGA', UserRole.OPERARIO, {}, 'Explica el motivo'],
+    ['LISTO_REDESPACHO', 'EN_BODEGA', UserRole.OPERARIO, { note: 'el cliente ya no la quiere' }, null],
+    ['REDESPACHADO', 'EN_BODEGA', UserRole.SUPERVISOR, { note: 'x' }, 'Solo un administrador'],
   ] as const)('%s → %s (%s)', (from, to, role, input, expected) => {
     const message = transitionError(from, to, role, input)?.message ?? null;
     if (expected === null) expect(message).toBeNull();

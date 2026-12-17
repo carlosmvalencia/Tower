@@ -123,7 +123,7 @@ export class DashboardService {
     const todayRange = localDayRange(today);
     const day = { gte: todayRange.from, lt: todayRange.to };
 
-    const [occupancy, appointments, crossDocks, openReturns, oldReturns, overdue, forklifts, expiry, expected, lateExpected, withoutReport] =
+    const [occupancy, appointments, crossDocks, openReturns, oldReturns, overdue, forklifts, expiry, expected, lateExpected, withoutReport, toRedispatch] =
       await Promise.all([
         this.storageControl.occupancy(today, today),
         this.prisma.dockAppointment.groupBy({ by: ['status'], where: { startAt: day }, _count: { _all: true } }),
@@ -162,6 +162,7 @@ export class DashboardService {
           where: { status: ExpectedReturnStatus.PENDIENTE, occurredAt: { lt: todayRange.from } },
         }),
         this.prisma.crossDockReceipt.count({ where: WITHOUT_REPORT }),
+        this.prisma.returnRecord.count({ where: { status: ReturnStatus.LISTO_REDESPACHO } }),
       ]);
 
     const count = (s: AppointmentStatus) => appointments.find((a) => a.status === s)?._count._all ?? 0;
@@ -183,7 +184,7 @@ export class DashboardService {
         ),
       },
       // late: salieron en un rutero de días anteriores y bodega aún no las recibe
-      returns: { open: openReturns, olderThan7Days: oldReturns, expected, late: lateExpected },
+      returns: { open: openReturns, olderThan7Days: oldReturns, expected, late: lateExpected, toRedispatch },
       maintenanceOverdue: overdue,
       forklifts: forklifts.map((f) => ({
         id: f.id,
@@ -223,5 +224,8 @@ export class DashboardService {
 }
 
 function openReturn() {
-  return { status: { in: [ReturnStatus.EN_BODEGA, ReturnStatus.DESTRUCCION_AUTORIZADA] } };
+  // Las listas para redespacho siguen físicamente en bodega.
+  return {
+    status: { in: [ReturnStatus.EN_BODEGA, ReturnStatus.DESTRUCCION_AUTORIZADA, ReturnStatus.LISTO_REDESPACHO] },
+  };
 }

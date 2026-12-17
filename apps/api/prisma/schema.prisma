@@ -893,6 +893,8 @@ enum ReturnStatus {
   DEVUELTA_CLIENTE
   REINTEGRADA
   ANULADA
+  LISTO_REDESPACHO // sigue en bodega, alistada para volver a salir al punto
+  REDESPACHADO
 }
 
 model ReturnRecord {

@@ -591,7 +591,9 @@ export type ReturnStatus =
   | 'DESTRUIDA'
   | 'DEVUELTA_CLIENTE'
   | 'REINTEGRADA'
-  | 'ANULADA';
+  | 'ANULADA'
+  | 'LISTO_REDESPACHO'
+  | 'REDESPACHADO';
 
 export interface ReturnEvent {
   id: string;
@@ -686,6 +688,8 @@ export const RETURN_STATUS_LABELS: Record<ReturnStatus, string> = {
   DEVUELTA_CLIENTE: 'Devuelta al cliente',
   REINTEGRADA: 'Reintegrada al inventario',
   ANULADA: 'Anulada',
+  LISTO_REDESPACHO: 'Listo para redespacho',
+  REDESPACHADO: 'Redespachado',
 };
 
 // ---------- Tablero operativo ----------
@@ -726,7 +730,7 @@ export interface DashboardNow {
   occupancy: OccupancyDay;
   appointments: { scheduled: number; atDock: number; completed: number; noShow: number };
   crossDock: { open: number; boxesPending: number; withoutReport?: number };
-  returns: { open: number; olderThan7Days: number; expected?: number; late?: number };
+  returns: { open: number; olderThan7Days: number; expected?: number; late?: number; toRedispatch?: number };
   maintenanceOverdue: number;
   forklifts: { id: string; name: string; check: { id: string; status: CheckStatus } | null }[];
   expiry: { expired: number; soon: number };

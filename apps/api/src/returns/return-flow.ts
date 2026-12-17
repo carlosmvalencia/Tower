@@ -22,6 +22,11 @@ export const RETURN_TRANSITIONS: Record<S, Partial<Record<S, Transition>>> = {
     DESTRUCCION_AUTORIZADA: { supervisor: true, person: 'quién autoriza la destrucción' },
     REINTEGRADA: { supervisor: true, reference: 'el código de la entrada (EM) o del ajuste (AJ)' },
     ANULADA: { supervisor: true, note: true },
+    LISTO_REDESPACHO: {},
+  },
+  LISTO_REDESPACHO: {
+    REDESPACHADO: {},
+    EN_BODEGA: { note: true },
   },
   DESTRUCCION_AUTORIZADA: {
     DESTRUIDA: { supervisor: true, person: 'quién realizó la destrucción' },
@@ -31,6 +36,7 @@ export const RETURN_TRANSITIONS: Record<S, Partial<Record<S, Transition>>> = {
   DEVUELTA_CLIENTE: { EN_BODEGA: REOPEN },
   REINTEGRADA: { EN_BODEGA: REOPEN },
   ANULADA: { EN_BODEGA: REOPEN },
+  REDESPACHADO: { EN_BODEGA: REOPEN },
 };
 
 export interface TransitionInput {
