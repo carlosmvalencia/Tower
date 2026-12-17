@@ -19,6 +19,7 @@ import { Modal } from '../components/Modal';
 import { EnvironmentBadge } from '../components/EnvironmentBadge';
 import { PhotoGallery } from '../components/PhotoGallery';
 import { BarcodeScanner } from '../components/BarcodeScanner';
+import { CancelButton, CancelledNotice } from '../components/CancelDocument';
 
 const ENVIRONMENTS: Environment[] = ['FROZEN', 'REFRIGERATED', 'DRY'];
 
@@ -207,16 +208,21 @@ export function ReceiptDetailPage() {
             </span>
           </div>
         </div>
-        {editable && (
-          <button
-            className="btn-primary"
-            disabled={confirm.isPending || totalLines === 0}
-            onClick={() => confirm.mutate()}
-          >
-            {confirm.isPending ? 'Confirmando…' : 'Confirmar recepción'}
-          </button>
-        )}
+        <div className="flex gap-2">
+          {editable && (
+            <button
+              className="btn-primary"
+              disabled={confirm.isPending || totalLines === 0}
+              onClick={() => confirm.mutate()}
+            >
+              {confirm.isPending ? 'Confirmando…' : 'Confirmar recepción'}
+            </button>
+          )}
+          <CancelButton kind="entrada" code={receipt.code} path={`/receipts/${id}`} status={receipt.status} />
+        </div>
       </div>
+
+      <CancelledNotice {...receipt} />
 
       {actionError && (
         <div className="rounded-md bg-red-50 border border-red-200 text-red-800 text-sm p-3 mb-4">

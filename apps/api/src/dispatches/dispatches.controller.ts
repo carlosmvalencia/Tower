@@ -20,6 +20,7 @@ import { RequireModules } from '../auth/decorators/modules.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../auth/types';
+import { CancelDto } from '../common/cancel.dto';
 import { DispatchesService } from './dispatches.service';
 import {
   AddDispatchLineDto,
@@ -89,9 +90,9 @@ export class DispatchesController {
     return this.dispatches.confirm(id, user.id);
   }
 
-  @Roles(UserRole.ADMIN, UserRole.SUPERVISOR)
+  @Roles(UserRole.ADMIN)
   @Post(':id/cancel')
-  cancel(@Param('id') id: string) {
-    return this.dispatches.cancel(id);
+  cancel(@Param('id') id: string, @Body() dto: CancelDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.dispatches.cancel(id, dto.reason, user);
   }
 }

@@ -52,8 +52,8 @@ export class StockService {
   }
 
   /** Disponible de un lote puntual. */
-  async availableForLot(lotId: string): Promise<number> {
-    const grouped = await this.prisma.stockMovement.groupBy({
+  async availableForLot(lotId: string, db: Prisma.TransactionClient = this.prisma): Promise<number> {
+    const grouped = await db.stockMovement.groupBy({
       by: ['type'],
       where: { lotId },
       _sum: { qty: true },

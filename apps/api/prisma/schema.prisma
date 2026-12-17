@@ -285,6 +285,11 @@ model Receipt {
   confirmedAt DateTime?
   createdById String?
 
+  // Anulación: no se borra, queda quién, cuándo y por qué
+  cancelledAt  DateTime?
+  cancelledBy  String?
+  cancelReason String?
+
   customer Customer      @relation(fields: [customerId], references: [id])
   pallets  Pallet[]
   lines    ReceiptLine[]
@@ -408,6 +413,11 @@ model Dispatch {
   notes        String?
   confirmedAt  DateTime?
   createdById  String?
+
+  // Anulación: no se borra, queda quién, cuándo y por qué
+  cancelledAt  DateTime?
+  cancelledBy  String?
+  cancelReason String?
 
   customer Customer       @relation(fields: [customerId], references: [id])
   site     CustomerSite?  @relation(fields: [siteId], references: [id])

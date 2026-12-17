@@ -72,9 +72,17 @@ describe('permisos por módulo', () => {
   );
 
   it('tener el módulo no salta el rol', () => {
-    expect(access('DispatchesController.cancel', UserRole.OPERARIO, salidas)).toThrow('rol');
-    expect(access('DispatchesController.cancel', UserRole.SUPERVISOR, salidas)()).toBe(true);
-    expect(access('ReceiptsController.cancel', UserRole.SUPERVISOR, salidas)).toThrow('módulo');
+    expect(access('ReturnsController.update', UserRole.OPERARIO, [SystemModule.RETURNS])).toThrow('rol');
+    expect(access('ReturnsController.update', UserRole.SUPERVISOR, [SystemModule.RETURNS])()).toBe(true);
+    expect(access('ReturnsController.update', UserRole.SUPERVISOR, salidas)).toThrow('módulo');
+  });
+
+  it('solo el ADMIN anula entradas y salidas', () => {
+    const all = Object.values(SystemModule);
+    for (const id of ['ReceiptsController.cancel', 'DispatchesController.cancel']) {
+      expect(access(id, UserRole.SUPERVISOR, all)).toThrow('rol');
+      expect(access(id, UserRole.OPERARIO, all)).toThrow('rol');
+    }
   });
 
   it('el ADMIN entra a todo aunque no tenga módulos', () => {

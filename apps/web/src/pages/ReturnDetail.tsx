@@ -5,7 +5,6 @@ import { ArrowLeft, Pencil } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuthStore } from '../lib/auth-store';
 import { apiError } from '../lib/errors';
-import { shrinkImage } from '../lib/shrink-image';
 import {
   ENVIRONMENT_LABELS,
   RETURN_REASON_LABELS,
@@ -114,7 +113,6 @@ export function ReturnDetailPage() {
   const role = useAuthStore((s) => s.user?.role);
   const [action, setAction] = useState<Action | null>(null);
   const [editing, setEditing] = useState(false);
-  const [photoError, setPhotoError] = useState<string | null>(null);
 
   const { data: r, error } = useQuery({
     queryKey: ['return', id],
@@ -221,20 +219,14 @@ export function ReturnDetailPage() {
         <PhotoGallery
           photos={r.photos}
           onUpload={async (file) => {
-            setPhotoError(null);
-            try {
-              const form = new FormData();
-              form.append('photos', await shrinkImage(file));
-              const res = await api.post<ReturnRecord>(`/returns/${id}/photos`, form, {
-                headers: { 'Content-Type': 'multipart/form-data' },
-              });
-              updated(res.data);
-            } catch (e) {
-              setPhotoError(apiError(e, 'No se pudo subir la foto'));
-            }
+            const form = new FormData();
+            form.append('photos', file);
+            const res = await api.post<ReturnRecord>(`/returns/${id}/photos`, form, {
+              headers: { 'Content-Type': 'multipart/form-data' },
+            });
+            updated(res.data);
           }}
         />
-        {photoError && <p role="alert" className="text-sm text-red-700 mt-2">{photoError}</p>}
       </section>
 
       <section className="card p-4">

@@ -20,6 +20,7 @@ import { RequireModules } from '../auth/decorators/modules.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../auth/types';
+import { CancelDto } from '../common/cancel.dto';
 import { ReceiptsService } from './receipts.service';
 import { CreateReceiptDto, UpdateReceiptDto } from './dto/create-receipt.dto';
 import { AddPalletDto } from './dto/add-pallet.dto';
@@ -111,9 +112,9 @@ export class ReceiptsController {
     return this.receipts.confirm(id, user.id);
   }
 
-  @Roles(UserRole.ADMIN, UserRole.SUPERVISOR)
+  @Roles(UserRole.ADMIN)
   @Post(':id/cancel')
-  cancel(@Param('id') id: string) {
-    return this.receipts.cancel(id);
+  cancel(@Param('id') id: string, @Body() dto: CancelDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.receipts.cancel(id, dto.reason, user);
   }
 }

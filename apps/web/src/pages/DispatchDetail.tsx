@@ -13,6 +13,7 @@ import {
 } from '../lib/types';
 import { Modal } from '../components/Modal';
 import { PhotoGallery } from '../components/PhotoGallery';
+import { CancelButton, CancelledNotice } from '../components/CancelDocument';
 
 interface LineFormValues {
   productId: string;
@@ -158,8 +159,11 @@ export function DispatchDetailPage() {
               {confirm.isPending ? 'Confirmando…' : 'Confirmar salida'}
             </button>
           )}
+          <CancelButton kind="salida" code={dispatch.code} path={`/dispatches/${id}`} status={dispatch.status} />
         </div>
       </div>
+
+      <CancelledNotice {...dispatch} />
 
       {actionError && (
         <div className="rounded-md bg-red-50 border border-red-200 text-red-800 text-sm p-3 mb-4 print:hidden">

@@ -158,6 +158,9 @@ export interface Receipt {
   receivedAt: string;
   notes?: string | null;
   confirmedAt?: string | null;
+  cancelledAt?: string | null;
+  cancelledBy?: string | null;
+  cancelReason?: string | null;
   customer?: CustomerOption;
   pallets: Pallet[];
   photos: Photo[];
@@ -243,6 +246,9 @@ export interface Dispatch {
   dispatchedAt: string;
   notes?: string | null;
   confirmedAt?: string | null;
+  cancelledAt?: string | null;
+  cancelledBy?: string | null;
+  cancelReason?: string | null;
   customer?: CustomerOption;
   site?: CustomerSite | null;
   lines: DispatchLine[];

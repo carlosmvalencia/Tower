@@ -1,9 +1,11 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { MeasureType, Prisma, ReceiptStatus, StockMovementType } from '@prisma/client';
+import { MeasureType, Prisma, ReceiptStatus, ReturnStatus, StockMovementType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { SettingsService } from '../settings/settings.service';
+import { StockService } from '../stock/stock.service';
 import { buildPaginatedResult, Paginated } from '../common/pagination.dto';
+import { AuthenticatedUser } from '../auth/types';
 import { CreateReceiptDto, UpdateReceiptDto } from './dto/create-receipt.dto';
 import { AddPalletDto } from './dto/add-pallet.dto';
 import { AddLineDto } from './dto/add-line.dto';
@@ -40,6 +42,7 @@ export class ReceiptsService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly settings: SettingsService,
+    private readonly stock: StockService,
   ) {}
 
   async list(query: ListReceiptsQueryDto): Promise<Paginated<unknown>> {
@@ -328,13 +331,100 @@ export class ReceiptsService {
     return this.findById(id);
   }
 
-  async cancel(id: string) {
-    await this.ensureDraft(id);
-    await this.prisma.receipt.update({
-      where: { id },
-      data: { status: ReceiptStatus.CANCELLED },
+  /**
+   * Anula la recepción sin borrarla. Si ya estaba confirmada, saca del
+   * inventario lo que había sumado con movimientos contrarios en el kardex.
+   */
+  async cancel(id: string, reason: string, user: AuthenticatedUser) {
+    const receipt = await this.prisma.receipt.findUnique({ where: { id } });
+    if (!receipt) throw new NotFoundException('Recepción no encontrada');
+    if (receipt.status === ReceiptStatus.CANCELLED) {
+      throw new BadRequestException('La entrada ya está anulada');
+    }
+    const author = await this.prisma.user.findUnique({ where: { id: user.id }, select: { fullName: true } });
+
+    await this.prisma.$transaction(async (tx) => {
+      // El filtro por estado evita anularla dos veces.
+      const { count } = await tx.receipt.updateMany({
+        where: { id, status: receipt.status },
+        data: {
+          status: ReceiptStatus.CANCELLED,
+          cancelledAt: new Date(),
+          cancelledBy: author?.fullName ?? user.email,
+          cancelReason: reason,
+        },
+      });
+      if (count === 0) throw new BadRequestException('La entrada cambió de estado — recarga la página');
+      if (receipt.status !== ReceiptStatus.CONFIRMED) return;
+
+      await this.assertNotReintegrated(tx, receipt.code);
+      const moves = await tx.stockMovement.findMany({
+        where: { line: { receiptId: id } },
+        include: { lot: true, product: productSelect },
+      });
+      await this.assertStillInStock(tx, moves);
+      for (const move of moves) {
+        await tx.stockMovement.create({
+          data: {
+            type: StockMovementType.ADJUST_OUT,
+            productId: move.productId,
+            lotId: move.lotId,
+            qty: move.qty,
+            reference: `Anulación entrada ${receipt.code}: ${reason}`,
+            createdById: user.id,
+          },
+        });
+      }
     });
     return this.findById(id);
+  }
+
+  /** Una devolución reintegrada se apoya en su entrada: no puede quedar sin ella. */
+  private async assertNotReintegrated(tx: Prisma.TransactionClient, code: string) {
+    const candidates = await tx.returnRecord.findMany({
+      where: {
+        status: ReturnStatus.REINTEGRADA,
+        events: { some: { toStatus: ReturnStatus.REINTEGRADA, reference: code } },
+      },
+      include: { events: { where: { toStatus: ReturnStatus.REINTEGRADA }, orderBy: { createdAt: 'desc' }, take: 1 } },
+    });
+    // Si la reabrieron y la reintegraron con otro documento, cuenta el último.
+    const returned = candidates.find((r) => r.events[0]?.reference === code);
+    if (returned) {
+      throw new BadRequestException(
+        `La devolución ${returned.code} se reintegró al inventario con esta entrada. Reábrela primero`,
+      );
+    }
+  }
+
+  /** Si parte de lo que entró ya salió, anular dejaría el lote en negativo. */
+  private async assertStillInStock(
+    tx: Prisma.TransactionClient,
+    moves: {
+      lotId: string | null;
+      qty: Prisma.Decimal;
+      lot: { code: string } | null;
+      product: { name: string; measure: MeasureType; unit: string };
+    }[],
+  ) {
+    const byLot = new Map<string, { entered: number; label: string; unit: string }>();
+    for (const m of moves) {
+      if (!m.lotId) continue;
+      const unit = m.product.measure === MeasureType.KG ? 'kg' : m.product.unit;
+      const lot = byLot.get(m.lotId) ?? { entered: 0, label: `${m.product.name}, lote ${m.lot?.code}`, unit };
+      lot.entered = round2(lot.entered + Number(m.qty));
+      byLot.set(m.lotId, lot);
+    }
+    const missing: string[] = [];
+    for (const [lotId, { entered, label, unit }] of byLot) {
+      const available = await this.stock.availableForLot(lotId, tx);
+      if (available < entered) missing.push(`${label}: entraron ${entered} ${unit} y quedan ${available} ${unit}`);
+    }
+    if (missing.length > 0) {
+      throw new BadRequestException(
+        `No se puede anular porque parte de la mercancía ya salió. ${missing.join('. ')}. Anula primero las salidas de ese lote, o corrige el inventario con un ajuste`,
+      );
+    }
   }
 
   // ---------- Cédula (datos para imprimir el rótulo) ----------

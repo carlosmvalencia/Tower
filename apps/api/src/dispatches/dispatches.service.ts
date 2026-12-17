@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { StockService } from '../stock/stock.service';
 import { buildPaginatedResult, Paginated } from '../common/pagination.dto';
+import { AuthenticatedUser } from '../auth/types';
 import {
   AddDispatchLineDto,
   CreateDispatchDto,
@@ -233,11 +234,45 @@ export class DispatchesService {
     return this.findById(id);
   }
 
-  async cancel(id: string) {
-    await this.ensureDraft(id);
-    await this.prisma.dispatch.update({
-      where: { id },
-      data: { status: DispatchStatus.CANCELLED },
+  /**
+   * Anula la salida sin borrarla. Si ya estaba confirmada, devuelve al
+   * inventario lo que había descontado, a los mismos lotes.
+   */
+  async cancel(id: string, reason: string, user: AuthenticatedUser) {
+    const dispatch = await this.prisma.dispatch.findUnique({ where: { id } });
+    if (!dispatch) throw new NotFoundException('Salida no encontrada');
+    if (dispatch.status === DispatchStatus.CANCELLED) {
+      throw new BadRequestException('La salida ya está anulada');
+    }
+    const author = await this.prisma.user.findUnique({ where: { id: user.id }, select: { fullName: true } });
+
+    await this.prisma.$transaction(async (tx) => {
+      // El filtro por estado evita devolver el inventario dos veces.
+      const { count } = await tx.dispatch.updateMany({
+        where: { id, status: dispatch.status },
+        data: {
+          status: DispatchStatus.CANCELLED,
+          cancelledAt: new Date(),
+          cancelledBy: author?.fullName ?? user.email,
+          cancelReason: reason,
+        },
+      });
+      if (count === 0) throw new BadRequestException('La salida cambió de estado — recarga la página');
+      if (dispatch.status !== DispatchStatus.CONFIRMED) return;
+
+      const moves = await tx.stockMovement.findMany({ where: { dispatchLine: { dispatchId: id } } });
+      for (const move of moves) {
+        await tx.stockMovement.create({
+          data: {
+            type: StockMovementType.ADJUST_IN,
+            productId: move.productId,
+            lotId: move.lotId,
+            qty: move.qty,
+            reference: `Anulación salida ${dispatch.code}: ${reason}`,
+            createdById: user.id,
+          },
+        });
+      }
     });
     return this.findById(id);
   }
