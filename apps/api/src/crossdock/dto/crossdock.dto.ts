@@ -3,6 +3,7 @@ import { CrossDockStatus } from '@prisma/client';
 import {
   IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -94,4 +95,9 @@ export class ListCrossDockQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(CrossDockStatus)
   status?: CrossDockStatus;
+
+  @ApiPropertyOptional({ description: 'Solo los que no tienen el reporte en PDF' })
+  @IsOptional()
+  @IsIn(['true'])
+  withoutReport?: 'true';
 }

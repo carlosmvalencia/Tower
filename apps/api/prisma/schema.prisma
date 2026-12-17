@@ -600,12 +600,28 @@ model CrossDockReceipt {
   customer   Customer            @relation(fields: [customerId], references: [id])
   dispatches CrossDockDispatch[]
   photos     Photo[]
+  documents  CrossDockDocument[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([customerId])
   @@index([status])
+}
+
+// Reporte en PDF con el que se le confirman al cliente cantidades y novedades
+model CrossDockDocument {
+  id                 String   @id @default(cuid())
+  crossDockReceiptId String
+  key                String // folder/uuid.pdf en el storage
+  name               String // nombre original del archivo
+  uploadedBy         String
+  createdById        String?
+  createdAt          DateTime @default(now())
+
+  crossDockReceipt CrossDockReceipt @relation(fields: [crossDockReceiptId], references: [id], onDelete: Cascade)
+
+  @@index([crossDockReceiptId])
 }
 
 model CrossDockDispatch {

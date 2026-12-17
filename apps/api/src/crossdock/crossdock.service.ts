@@ -11,6 +11,12 @@ import {
 } from './dto/crossdock.dto';
 import { ListCrossDockQueryDto } from './dto/crossdock.dto';
 
+/** Cross-docks vigentes a los que les falta el reporte en PDF. */
+export const WITHOUT_REPORT: Prisma.CrossDockReceiptWhereInput = {
+  status: { not: CrossDockStatus.CANCELLED },
+  documents: { none: {} },
+};
+
 const customerSelect = { select: { id: true, code: true, name: true } };
 
 @Injectable()
@@ -21,10 +27,11 @@ export class CrossDockService {
   ) {}
 
   async list(query: ListCrossDockQueryDto): Promise<Paginated<unknown>> {
-    const { page, pageSize, q, customerId, status } = query;
+    const { page, pageSize, q, customerId, status, withoutReport } = query;
     const where: Prisma.CrossDockReceiptWhereInput = {
       ...(customerId ? { customerId } : {}),
       ...(status ? { status } : {}),
+      ...(withoutReport ? { AND: WITHOUT_REPORT } : {}),
       ...(q
         ? {
             OR: [
@@ -44,7 +51,7 @@ export class CrossDockService {
         include: {
           customer: customerSelect,
           dispatches: { select: { boxesOut: true } },
-          _count: { select: { photos: true } },
+          _count: { select: { photos: true, documents: true } },
         },
       }),
       this.prisma.crossDockReceipt.count({ where }),
@@ -70,6 +77,7 @@ export class CrossDockService {
           include: { photos: true },
         },
         photos: { orderBy: { createdAt: 'asc' } },
+        documents: { orderBy: { createdAt: 'asc' } },
       },
     });
     if (!receipt) throw new NotFoundException('Descargue no encontrado');
@@ -80,6 +88,9 @@ export class CrossDockService {
       boxesOut,
       boxesPending: receipt.boxesIn - boxesOut,
       photos: await this.photosWithUrls(receipt.photos),
+      documents: await Promise.all(
+        receipt.documents.map(async (d) => ({ ...d, url: await this.storage.getReadUrl(d.key, 60, d.name) })),
+      ),
       dispatches: await Promise.all(
         receipt.dispatches.map(async (d) => ({
           ...d,
@@ -187,6 +198,41 @@ export class CrossDockService {
     await this.prisma.photo.delete({ where: { id: photoId } });
     await this.storage.remove(photo.key);
     return { ok: true };
+  }
+
+  // ---------- Reporte en PDF ----------
+
+  async addDocument(id: string, file: Express.Multer.File | undefined, user: AuthenticatedUser) {
+    // Se mira el contenido: la extensión y el tipo los pone quien envía.
+    if (!file?.buffer.subarray(0, 1024).includes('%PDF-')) {
+      throw new BadRequestException('El reporte debe ser un archivo PDF');
+    }
+    await this.getOpen(id);
+    const author = await this.prisma.user.findUnique({ where: { id: user.id }, select: { fullName: true } });
+    // multer entrega el nombre en latin1: sin esto se dañan las tildes.
+    const name = Buffer.from(file.originalname, 'latin1').toString('utf8').slice(0, 200);
+    const key = await this.storage.save('crossdock', file.buffer, 'reporte.pdf', 'application/pdf');
+    await this.prisma.crossDockDocument.create({
+      data: {
+        crossDockReceiptId: id,
+        key,
+        name,
+        uploadedBy: author?.fullName ?? user.email,
+        createdById: user.id,
+      },
+    });
+    return this.findById(id);
+  }
+
+  async removeDocument(id: string, documentId: string) {
+    await this.getOpen(id);
+    const document = await this.prisma.crossDockDocument.findFirst({
+      where: { id: documentId, crossDockReceiptId: id },
+    });
+    if (!document) throw new NotFoundException('Reporte no encontrado');
+    await this.prisma.crossDockDocument.delete({ where: { id: documentId } });
+    await this.storage.remove(document.key);
+    return this.findById(id);
   }
 
   // ---------- Cancelar ----------

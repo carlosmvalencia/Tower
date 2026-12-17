@@ -13,6 +13,7 @@ import {
   StockMovementType,
 } from '@prisma/client';
 import { addDays, eachDay, localDay, localDayRange } from '../common/local-time';
+import { WITHOUT_REPORT } from '../crossdock/crossdock.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageControlService } from '../storage-control/storage-control.service';
 import { dailyMetrics, MetricsInput, PUNCTUAL_MIN, totals } from './metrics';
@@ -122,7 +123,7 @@ export class DashboardService {
     const todayRange = localDayRange(today);
     const day = { gte: todayRange.from, lt: todayRange.to };
 
-    const [occupancy, appointments, crossDocks, openReturns, oldReturns, overdue, forklifts, expiry, expected, lateExpected] =
+    const [occupancy, appointments, crossDocks, openReturns, oldReturns, overdue, forklifts, expiry, expected, lateExpected, withoutReport] =
       await Promise.all([
         this.storageControl.occupancy(today, today),
         this.prisma.dockAppointment.groupBy({ by: ['status'], where: { startAt: day }, _count: { _all: true } }),
@@ -160,6 +161,7 @@ export class DashboardService {
         this.prisma.expectedReturn.count({
           where: { status: ExpectedReturnStatus.PENDIENTE, occurredAt: { lt: todayRange.from } },
         }),
+        this.prisma.crossDockReceipt.count({ where: WITHOUT_REPORT }),
       ]);
 
     const count = (s: AppointmentStatus) => appointments.find((a) => a.status === s)?._count._all ?? 0;
@@ -174,6 +176,7 @@ export class DashboardService {
       },
       crossDock: {
         open: crossDocks.length,
+        withoutReport,
         boxesPending: crossDocks.reduce(
           (s, c) => s + c.boxesIn - c.dispatches.reduce((x, d) => x + d.boxesOut, 0),
           0,

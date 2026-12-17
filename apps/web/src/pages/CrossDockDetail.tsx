@@ -6,6 +6,7 @@ import { ArrowLeft, Truck } from 'lucide-react';
 import { api } from '../lib/api';
 import { CROSSDOCK_STATUS_LABELS, type CrossDockReceipt, type Photo } from '../lib/types';
 import { CancelButton, CancelledNotice } from '../components/CancelDocument';
+import { CrossDockReport } from '../components/CrossDockReport';
 import { Modal } from '../components/Modal';
 import { PhotoGallery } from '../components/PhotoGallery';
 
@@ -115,6 +116,8 @@ export function CrossDockDetailPage() {
         </div>
       )}
       {receipt.notes && <div className="text-sm text-slate-600 mb-4">Notas: {receipt.notes}</div>}
+
+      <CrossDockReport receipt={receipt} />
 
       {/* Fotos del descargue */}
       <div className="card p-4 mb-5">

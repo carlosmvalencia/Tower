@@ -185,6 +185,15 @@ export interface CrossDockDispatch {
   photos: Photo[];
 }
 
+/** Reporte en PDF para el cliente: cantidades recibidas y novedades. */
+export interface CrossDockDocument {
+  id: string;
+  name: string;
+  url: string;
+  uploadedBy: string;
+  createdAt: string;
+}
+
 export interface CrossDockReceipt {
   id: string;
   code: string;
@@ -202,7 +211,8 @@ export interface CrossDockReceipt {
   customer?: CustomerOption;
   dispatches: CrossDockDispatch[];
   photos: Photo[];
-  _count?: { photos: number };
+  documents?: CrossDockDocument[];
+  _count?: { photos: number; documents?: number };
 }
 
 // ---------- Sedes ----------
@@ -715,7 +725,7 @@ export interface DashboardNow {
   date: string;
   occupancy: OccupancyDay;
   appointments: { scheduled: number; atDock: number; completed: number; noShow: number };
-  crossDock: { open: number; boxesPending: number };
+  crossDock: { open: number; boxesPending: number; withoutReport?: number };
   returns: { open: number; olderThan7Days: number; expected?: number; late?: number };
   maintenanceOverdue: number;
   forklifts: { id: string; name: string; check: { id: string; status: CheckStatus } | null }[];

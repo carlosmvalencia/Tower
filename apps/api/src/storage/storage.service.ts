@@ -73,8 +73,9 @@ export class StorageService implements OnModuleInit {
    * Devuelve una URL servible para leer el archivo.
    * - local: URL absoluta al endpoint estático /uploads/<key>
    * - gcs: signed URL válida por `expiresMinutes` (default 60)
+   * `fileName`: nombre con el que se guarda si el usuario lo descarga.
    */
-  async getReadUrl(key: string, expiresMinutes = 60): Promise<string> {
+  async getReadUrl(key: string, expiresMinutes = 60, fileName?: string): Promise<string> {
     if (!key) return '';
     if (this.backend === 'gcs') {
       const [url] = await this.gcs!
@@ -83,6 +84,7 @@ export class StorageService implements OnModuleInit {
         .getSignedUrl({
           action: 'read',
           expires: Date.now() + expiresMinutes * 60 * 1000,
+          ...(fileName ? { responseDisposition: `inline; filename*=UTF-8''${encodeURIComponent(fileName)}` } : {}),
         });
       return url;
     }

@@ -30,6 +30,7 @@ import {
 } from './dto/crossdock.dto';
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+const MAX_PDF_BYTES = 20 * 1024 * 1024;
 
 @ApiTags('crossdock')
 @ApiBearerAuth()
@@ -99,6 +100,25 @@ export class CrossDockController {
   @Delete('photos/:photoId')
   removePhoto(@Param('photoId') photoId: string) {
     return this.crossdock.removePhoto(photoId);
+  }
+
+  // ---------- Reporte en PDF ----------
+
+  @Post(':id/documents')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('document', { limits: { fileSize: MAX_PDF_BYTES } }))
+  addDocument(
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.crossdock.addDocument(id, file, user);
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.SUPERVISOR)
+  @Delete(':id/documents/:documentId')
+  removeDocument(@Param('id') id: string, @Param('documentId') documentId: string) {
+    return this.crossdock.removeDocument(id, documentId);
   }
 
   @Roles(UserRole.ADMIN)

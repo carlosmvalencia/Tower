@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Plus } from 'lucide-react';
@@ -21,6 +21,9 @@ const statusBadge: Record<CrossDockStatus, string> = {
   CANCELLED: 'badge-gray',
 };
 
+// Opción del filtro de estados que no es un estado.
+const WITHOUT_REPORT = 'sin-reporte';
+
 interface FormValues {
   customerId: string;
   boxesIn: string;
@@ -31,7 +34,8 @@ interface FormValues {
 export function CrossDockPage() {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState('');
+  // El tablero enlaza a ?filtro=sin-reporte
+  const [status, setStatus] = useState(useSearchParams()[0].get('filtro') === WITHOUT_REPORT ? WITHOUT_REPORT : '');
   const [modalOpen, setModalOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -45,7 +49,11 @@ export function CrossDockPage() {
     queryFn: async () =>
       (
         await api.get<Paginated<CrossDockReceipt>>('/crossdock', {
-          params: { page, pageSize: 20, status: status || undefined },
+          params: {
+            page,
+            pageSize: 20,
+            ...(status === WITHOUT_REPORT ? { withoutReport: true } : { status: status || undefined }),
+          },
         })
       ).data,
   });
@@ -102,6 +110,7 @@ export function CrossDockPage() {
         }}
       >
         <option value="">Todos los estados</option>
+        <option value={WITHOUT_REPORT}>Sin reporte PDF</option>
         {Object.entries(CROSSDOCK_STATUS_LABELS).map(([value, label]) => (
           <option key={value} value={value}>
             {label}
@@ -119,7 +128,12 @@ export function CrossDockPage() {
                 <span className="font-mono text-sm mr-2">{r.code}</span>
                 {r.customer?.name}
               </div>
-              <span className={statusBadge[r.status]}>{CROSSDOCK_STATUS_LABELS[r.status]}</span>
+              <div className="flex flex-wrap justify-end gap-1">
+                {r.status !== 'CANCELLED' && r._count?.documents === 0 && (
+                  <span className="badge-red whitespace-nowrap">Falta reporte PDF</span>
+                )}
+                <span className={statusBadge[r.status]}>{CROSSDOCK_STATUS_LABELS[r.status]}</span>
+              </div>
             </div>
             <div className="text-xs text-slate-500 mt-1">
               {new Date(r.arrivedAt).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })}
