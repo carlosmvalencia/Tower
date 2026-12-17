@@ -333,7 +333,7 @@ function NowPanel({ data }: { data: DashboardNow }) {
       alert: (returns.late ?? 0) > 0,
       text: returns.expected
         ? `${n(returns.expected)} ${plural(returns.expected, 'devolución', 'devoluciones')} en camino desde Sandor` +
-          (returns.late ? `, ${n(returns.late)} de días anteriores` : '')
+          (returns.late ? `, ${n(returns.late)} en mora` : '')
         : '',
     },
     { module: 'INVENTORY' as const, to: '/inventory', alert: true, text: expiry.expired > 0 ? `${n(expiry.expired)} ${plural(expiry.expired, 'lote vencido', 'lotes vencidos')} con existencias` : '' },

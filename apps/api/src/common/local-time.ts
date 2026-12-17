@@ -22,6 +22,15 @@ export function addDays(dateStr: string, days: number): string {
   return localDay(new Date(localDayRange(dateStr).from.getTime() + days * DAY_MS));
 }
 
+/**
+ * Días de mora de una devolución: debe volver a bodega el mismo día (local)
+ * en que se reportó. 0 si llegó, o aún puede llegar, a tiempo.
+ */
+export function daysLate(reportedAt: Date, until: Date): number {
+  const start = (d: Date) => localDayRange(localDay(d)).from.getTime();
+  return Math.max(0, Math.round((start(until) - start(reportedAt)) / DAY_MS));
+}
+
 /** Todos los días locales entre dos fechas, ambas incluidas. */
 export function eachDay(from: string, to: string): string[] {
   const days: string[] = [];

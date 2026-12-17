@@ -50,6 +50,11 @@ export class ExpectedReturnsController {
     return this.expected.listPending();
   }
 
+  @Get('late')
+  late() {
+    return this.expected.countLate();
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.expected.findById(id);

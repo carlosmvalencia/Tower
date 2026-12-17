@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Truck } from 'lucide-react';
+import clsx from 'clsx';
+import { AlertTriangle, Truck } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuthStore } from '../lib/auth-store';
 import { apiError } from '../lib/errors';
 import { ENVIRONMENT_LABELS, type ExpectedReturn } from '../lib/types';
+import { lateText } from './LateReturns';
 import { Modal } from './Modal';
 
 const dateTime = (iso: string) => new Date(iso).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
@@ -50,15 +52,27 @@ export function ExpectedReturns() {
     );
   }
   if (!data?.length) return null;
+  const late = data.filter((e) => e.daysLate).length;
 
   return (
     <section aria-label="En camino" className="mb-6">
       <h2 className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
         <Truck size={16} /> En camino desde Sandor, por recibir ({data.length})
       </h2>
+      {late > 0 && (
+        <div role="alert" className="flex items-center gap-2 rounded-md bg-red-50 border border-red-300 text-red-900 text-sm p-3 mb-3">
+          <AlertTriangle size={18} className="text-red-600 shrink-0" />
+          <span>
+            <strong>{late} en mora.</strong> Debían volver a bodega el mismo día en que se reportaron.
+          </span>
+        </div>
+      )}
       <div className="space-y-3">
         {data.map((e) => (
-          <div key={e.id} className="card p-4 flex flex-wrap items-start gap-3">
+          <div
+            key={e.id}
+            className={clsx('card p-4 flex flex-wrap items-start gap-3', e.daysLate && 'border-l-4 border-l-red-600')}
+          >
             {e.photoUrl && (
               <a href={e.photoUrl} target="_blank" rel="noreferrer" className="shrink-0">
                 <img
@@ -71,6 +85,11 @@ export function ExpectedReturns() {
             <div className="flex-1 min-w-[200px]">
               <div className="font-medium">
                 Guía {e.guide} · {e.customer?.name ?? e.customerName}
+                {e.daysLate ? (
+                  <span className="badge-red ml-2 whitespace-nowrap">En mora: {lateText(e.daysLate)}</span>
+                ) : (
+                  <span className="badge-blue ml-2 whitespace-nowrap">Debe llegar hoy</span>
+                )}
                 {!e.customer && <span className="badge-yellow ml-2">Cliente por asignar</span>}
               </div>
               <div className="text-sm text-slate-700">{expectedSummary(e)}</div>

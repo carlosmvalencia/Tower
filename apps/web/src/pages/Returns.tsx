@@ -13,6 +13,7 @@ import {
   type ReturnSummary,
 } from '../lib/types';
 import { ExpectedReturns } from '../components/ExpectedReturns';
+import { lateText } from '../components/LateReturns';
 import { PageHeader } from '../components/PageHeader';
 import { Pagination } from '../components/Pagination';
 import { ReturnStatusBadge } from '../components/ReturnStatusBadge';
@@ -99,7 +100,10 @@ export function ReturnsPage() {
                 {r.customer.name}
                 {r.site && <span className="text-slate-500 font-normal"> · {r.site.name}</span>}
               </div>
-              <ReturnStatusBadge status={r.status} />
+              <div className="flex flex-wrap gap-1">
+                {!!r.daysLate && <span className="badge-red whitespace-nowrap">Llegó con {lateText(r.daysLate)} de mora</span>}
+                <ReturnStatusBadge status={r.status} />
+              </div>
             </div>
             <div className="text-sm text-slate-700 mt-1">{r.product}</div>
             <div className="text-xs text-slate-500 mt-1">

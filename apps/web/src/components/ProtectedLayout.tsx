@@ -7,6 +7,7 @@ import { api } from '../lib/api';
 import { useAuthStore } from '../lib/auth-store';
 import { canAccess, MOBILE_PRIORITY, MODULES } from '../lib/modules';
 import { ROLE_LABELS, type User } from '../lib/types';
+import { LateCount, useLateReturns } from './LateReturns';
 
 export function ProtectedLayout() {
   const navigate = useNavigate();
@@ -25,6 +26,8 @@ export function ProtectedLayout() {
   useEffect(() => {
     if (me.data) setUser(me.data);
   }, [me.data, setUser]);
+
+  const late = useLateReturns();
 
   if (!accessToken) return <Navigate to="/login" replace />;
   if (user?.mustChangePassword && pathname !== '/account') return <Navigate to="/account" replace />;
@@ -45,6 +48,9 @@ export function ProtectedLayout() {
       .map((m) => ({ ...m, label: m.short ?? m.label })),
     { to: '/more', label: 'Más', icon: MoreHorizontal },
   ];
+
+  // En el celular, si Devoluciones no cabe en la barra, el aviso va en "Más".
+  const lateItem = mobileItems.some((i) => i.to === '/returns') ? '/returns' : '/more';
 
   const logout = async () => {
     try {
@@ -79,6 +85,7 @@ export function ProtectedLayout() {
             >
               <Icon size={18} />
               {label}
+              {to === '/returns' && <LateCount count={late} className="ml-auto" />}
             </NavLink>
           ))}
         </nav>
@@ -130,7 +137,10 @@ export function ProtectedLayout() {
               )
             }
           >
-            <Icon size={22} />
+            <span className="relative">
+              <Icon size={22} />
+              {to === lateItem && <LateCount count={late} className="absolute -top-1.5 left-3.5" />}
+            </span>
             {label}
           </NavLink>
         ))}

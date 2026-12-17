@@ -1,5 +1,6 @@
 import { useAuthStore } from '../lib/auth-store';
 import { useCan } from '../lib/modules';
+import { LateReturnsBanner } from '../components/LateReturns';
 import { ModuleList } from '../components/ModuleList';
 import { PageHeader } from '../components/PageHeader';
 import { DashboardPage } from './Dashboard';
@@ -8,10 +9,18 @@ import { DashboardPage } from './Dashboard';
 export function HomePage() {
   const can = useCan();
   const name = useAuthStore((s) => s.user?.fullName.split(' ')[0]);
-  if (can('DASHBOARD')) return <DashboardPage />;
+  if (can('DASHBOARD')) {
+    return (
+      <>
+        <LateReturnsBanner />
+        <DashboardPage />
+      </>
+    );
+  }
   return (
     <div className="max-w-xl">
       <PageHeader title={`Hola, ${name}`} subtitle="¿Qué vas a hacer?" />
+      <LateReturnsBanner />
       <ModuleList />
     </div>
   );

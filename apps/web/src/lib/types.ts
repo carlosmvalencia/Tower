@@ -617,6 +617,8 @@ export interface ReturnSummary {
   notes?: string | null;
   customer: CustomerOption;
   site?: { id: string; name: string; city?: string | null } | null;
+  /** Días de mora con que llegó (solo las reportadas en Sandor). */
+  daysLate?: number;
   _count?: { photos: number };
 }
 
@@ -642,6 +644,8 @@ export interface ExpectedReturn {
   vehiclePlate?: string | null;
   driverName?: string | null;
   occurredAt: string;
+  /** Días de mora: debía volver el mismo día en que se reportó. */
+  daysLate?: number;
   photoUrl?: string | null;
 }
 

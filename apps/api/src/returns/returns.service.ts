@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AdjustmentDirection, Environment, ExpectedReturn, ExpectedReturnStatus, Prisma, ReceiptStatus, ReturnReason, ReturnStatus } from '@prisma/client';
 import { AuthenticatedUser } from '../auth/types';
-import { localDayRange } from '../common/local-time';
+import { daysLate, localDayRange } from '../common/local-time';
 import { buildPaginatedResult } from '../common/pagination.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
@@ -14,6 +14,7 @@ export const SANDOR = 'Sandor';
 const listInclude = {
   customer: { select: { id: true, code: true, name: true } },
   site: { select: { id: true, name: true, city: true } },
+  expected: { select: { occurredAt: true } },
   _count: { select: { photos: true } },
 };
 
@@ -95,7 +96,7 @@ export class ReturnsService {
       }),
       this.prisma.returnRecord.count({ where }),
     ]);
-    return buildPaginatedResult(items, total, page, pageSize);
+    return buildPaginatedResult(items.map(withDaysLate), total, page, pageSize);
   }
 
   async findById(id: string) {
@@ -104,7 +105,7 @@ export class ReturnsService {
     const photos = await Promise.all(
       record.photos.map(async (p) => ({ ...p, url: await this.storage.getReadUrl(p.key) })),
     );
-    return { ...record, photos };
+    return { ...withDaysLate(record), photos };
   }
 
   async create(dto: CreateReturnDto, files: Express.Multer.File[], user: AuthenticatedUser) {
@@ -327,6 +328,12 @@ export class ReturnsService {
 }
 
 const ALREADY_CLOSED = 'Esa devolución en camino ya fue recibida o cerrada — recarga la página';
+
+/** Días que tardó en llegar una devolución reportada en Sandor (0: el mismo día). */
+function withDaysLate<T extends { receivedAt: Date; expected?: { occurredAt: Date } | null }>(record: T) {
+  const { expected, ...rest } = record;
+  return { ...rest, daysLate: expected ? daysLate(expected.occurredAt, record.receivedAt) : 0 };
+}
 
 /** Si la DV vino de Sandor, corregir el cliente también corrige el vínculo. */
 async function relinkCustomer(tx: Prisma.TransactionClient, returnId: string, customerId: string) {

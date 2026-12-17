@@ -83,6 +83,7 @@ function NewReturn({ expected }: { expected?: ExpectedReturn }) {
     onSuccess: (record) => {
       queryClient.invalidateQueries({ queryKey: ['returns'] });
       queryClient.invalidateQueries({ queryKey: ['expected-returns'], exact: true });
+      queryClient.invalidateQueries({ queryKey: ['expected-returns', 'late'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       navigate(`/returns/${record.id}`, { replace: true });
     },

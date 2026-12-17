@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { ConfigService } from '@nestjs/config';
 import { ExpectedReturn, ExpectedReturnStatus as S, Prisma } from '@prisma/client';
 import { AuthenticatedUser } from '../auth/types';
+import { daysLate, localDay, localDayRange } from '../common/local-time';
 import { PrismaService } from '../prisma/prisma.service';
 import { SANDOR } from '../returns/returns.service';
 import { StorageService } from '../storage/storage.service';
@@ -158,6 +159,12 @@ export class ExpectedReturnsService {
     return Promise.all(items.map((e) => this.present(e)));
   }
 
+  /** Cuántas están en mora: se reportaron antes de hoy y no han llegado. */
+  async countLate(): Promise<{ count: number }> {
+    const today = localDayRange(localDay(new Date())).from;
+    return { count: await this.prisma.expectedReturn.count({ where: { status: S.PENDIENTE, occurredAt: { lt: today } } }) };
+  }
+
   async findById(id: string) {
     const e = await this.prisma.expectedReturn.findUnique({ where: { id }, include });
     if (!e) throw new NotFoundException('La devolución en camino no existe');
@@ -181,7 +188,11 @@ export class ExpectedReturnsService {
 
   private async present<T extends ExpectedReturn>(e: T) {
     const { sourcePhotoKey, photoKey, lineVersion, ...rest } = e;
-    return { ...rest, photoUrl: photoKey ? await this.storage.getReadUrl(photoKey) : null };
+    return {
+      ...rest,
+      daysLate: e.status === S.PENDIENTE ? daysLate(e.occurredAt, new Date()) : 0,
+      photoUrl: photoKey ? await this.storage.getReadUrl(photoKey) : null,
+    };
   }
 }
 

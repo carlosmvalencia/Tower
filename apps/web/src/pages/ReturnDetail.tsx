@@ -14,6 +14,7 @@ import {
   type ReturnStatus,
   type UserRole,
 } from '../lib/types';
+import { lateText } from '../components/LateReturns';
 import { Modal } from '../components/Modal';
 import { PhotoGallery } from '../components/PhotoGallery';
 import { ReturnForm, toLocalInput, toPayload, type ReturnFormValues } from '../components/ReturnForm';
@@ -171,8 +172,9 @@ export function ReturnDetailPage() {
             {r.site && ` · ${r.site.name}`}
           </span>
         </h1>
-        <div className="mt-2">
+        <div className="mt-2 flex flex-wrap gap-1">
           <ReturnStatusBadge status={r.status} />
+          {!!r.daysLate && <span className="badge-red">Llegó con {lateText(r.daysLate)} de mora</span>}
         </div>
       </div>
 
