@@ -3,13 +3,14 @@ import clsx from 'clsx';
 
 const tabs = [
   { to: '/maintenance', label: 'Mantenimientos', end: true },
+  { to: '/maintenance/schedule', label: 'Aseo y cronograma' },
   { to: '/maintenance/checks', label: 'Chequeos preoperativos' },
   { to: '/maintenance/assets', label: 'Equipos' },
 ];
 
 export function MaintTabs() {
   return (
-    <div className="flex gap-1 mb-5">
+    <div className="flex gap-1 mb-5 overflow-x-auto">
       {tabs.map((t) => (
         <NavLink
           key={t.to}

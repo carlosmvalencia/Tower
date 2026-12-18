@@ -24,6 +24,7 @@ import { StorageMonthlyPage } from './pages/StorageMonthly';
 import { StorageBillingPage } from './pages/StorageBilling';
 import { MaintenancesPage } from './pages/Maintenances';
 import { MaintenanceDetailPage } from './pages/MaintenanceDetail';
+import { MaintenanceSchedulePage } from './pages/MaintenanceSchedule';
 import { AssetsPage } from './pages/Assets';
 import { PreOpChecksPage } from './pages/PreOpChecks';
 import { PreOpCheckNewPage } from './pages/PreOpCheckNew';
@@ -109,6 +110,7 @@ export default function App() {
         </Route>
         <Route element={<ModuleOnly module="MAINTENANCE" />}>
           <Route path="/maintenance" element={<MaintenancesPage />} />
+          <Route path="/maintenance/schedule" element={<MaintenanceSchedulePage />} />
           <Route path="/maintenance/assets" element={<AssetsPage />} />
           <Route path="/maintenance/checks" element={<PreOpChecksPage />} />
           <Route path="/maintenance/checks/new" element={<PreOpCheckNewPage />} />

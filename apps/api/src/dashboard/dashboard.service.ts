@@ -14,6 +14,7 @@ import {
 } from '@prisma/client';
 import { addDays, eachDay, localDay, localDayRange } from '../common/local-time';
 import { WITHOUT_REPORT } from '../crossdock/crossdock.service';
+import { RoutinesService } from '../maintenance/routines.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageControlService } from '../storage-control/storage-control.service';
 import { dailyMetrics, MetricsInput, PUNCTUAL_MIN, totals } from './metrics';
@@ -27,6 +28,7 @@ export class DashboardService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storageControl: StorageControlService,
+    private readonly routines: RoutinesService,
   ) {}
 
   async overview(from: string, to: string) {
@@ -123,7 +125,7 @@ export class DashboardService {
     const todayRange = localDayRange(today);
     const day = { gte: todayRange.from, lt: todayRange.to };
 
-    const [occupancy, appointments, crossDocks, openReturns, oldReturns, overdue, forklifts, expiry, expected, lateExpected, withoutReport, toRedispatch, forkliftTasks] =
+    const [occupancy, appointments, crossDocks, openReturns, oldReturns, overdue, forklifts, expiry, expected, lateExpected, withoutReport, toRedispatch, forkliftTasks, routines] =
       await Promise.all([
         this.storageControl.occupancy(today, today),
         this.prisma.dockAppointment.groupBy({ by: ['status'], where: { startAt: day }, _count: { _all: true } }),
@@ -168,6 +170,7 @@ export class DashboardService {
           where: { status: { in: ['PENDIENTE', 'EN_CURSO'] } },
           _count: { _all: true },
         }),
+        this.routines.summary(),
       ]);
 
     const count = (s: AppointmentStatus) => appointments.find((a) => a.status === s)?._count._all ?? 0;
@@ -196,6 +199,8 @@ export class DashboardService {
         urgent: forkliftTasks.filter((t) => t.status === 'PENDIENTE' && t.urgent).reduce((s, t) => s + t._count._all, 0),
         inProgress: forkliftTasks.filter((t) => t.status === 'EN_CURSO').reduce((s, t) => s + t._count._all, 0),
       },
+      // Cronograma de aseo y preventivos
+      routines: { dueToday: routines.dueToday, overdue: routines.overdue },
       forklifts: forklifts.map((f) => ({
         id: f.id,
         name: f.name,

@@ -408,6 +408,8 @@ export type AssetCategory =
   | 'CUARTO_FRIO'
   | 'BASCULA'
   | 'MUELLE'
+  | 'PUERTA_MUELLE'
+  | 'ESTANTERIA'
   | 'INFRAESTRUCTURA'
   | 'OTRO';
 
@@ -734,6 +736,7 @@ export interface DashboardNow {
   returns: { open: number; olderThan7Days: number; expected?: number; late?: number; toRedispatch?: number };
   maintenanceOverdue: number;
   forkliftTasks?: { pending: number; urgent: number; inProgress: number };
+  routines?: { dueToday: number; overdue: number };
   forklifts: { id: string; name: string; check: { id: string; status: CheckStatus } | null }[];
   expiry: { expired: number; soon: number };
 }
@@ -744,6 +747,8 @@ export const ASSET_CATEGORY_LABELS: Record<AssetCategory, string> = {
   CUARTO_FRIO: 'Cuarto frío',
   BASCULA: 'Báscula',
   MUELLE: 'Muelle',
+  PUERTA_MUELLE: 'Puerta de muelle',
+  ESTANTERIA: 'Estantería',
   INFRAESTRUCTURA: 'Infraestructura',
   OTRO: 'Otro',
 };
@@ -857,4 +862,70 @@ export const ENVIRONMENT_LABELS: Record<Environment, string> = {
   FROZEN: 'Congelado',
   REFRIGERATED: 'Refrigerado',
   DRY: 'Seco',
+};
+
+// ---------- Cronograma de aseo y preventivos ----------
+
+export type RoutineKind = 'ASEO' | 'PREVENTIVO';
+export type RoutineFrequency = 'DIARIA' | 'SEMANAL' | 'MENSUAL';
+export type RoutineTaskStatus = 'PENDIENTE' | 'HECHA' | 'NO_REALIZADA';
+
+export interface RoutinePlan {
+  id: string;
+  code: string;
+  kind: RoutineKind;
+  name: string;
+  area: string;
+  assetId: string | null;
+  asset: { id: string; code: string; name: string; category: AssetCategory } | null;
+  instructions: string | null;
+  frequency: RoutineFrequency;
+  every: number;
+  weekdays: number[];
+  startDate: string;
+  responsibleId: string;
+  responsible: { id: string; fullName: string };
+  team: string[];
+  isActive: boolean;
+  nextDate?: string | null;
+  overdue?: number;
+  createdBy: string;
+}
+
+export interface RoutineTask {
+  id: string;
+  planId: string;
+  dueDate: string;
+  status: RoutineTaskStatus;
+  responsibleId: string;
+  responsible: { id: string; fullName: string };
+  team: string[];
+  doneAt: string | null;
+  doneBy: string | null;
+  notes: string | null;
+  providerName: string | null;
+  cost: number | null;
+  skippedAt: string | null;
+  skippedBy: string | null;
+  skipReason: string | null;
+  plan: Pick<RoutinePlan, 'id' | 'code' | 'kind' | 'name' | 'area' | 'instructions' | 'asset'>;
+  _count: { photos: number };
+  photos?: Photo[];
+}
+
+export interface RoutineSummary {
+  dueToday: number;
+  overdue: number;
+  mine: number;
+}
+
+export const ROUTINE_KIND_LABELS: Record<RoutineKind, string> = {
+  ASEO: 'Aseo',
+  PREVENTIVO: 'Preventivo',
+};
+
+export const ROUTINE_TASK_STATUS_LABELS: Record<RoutineTaskStatus, string> = {
+  PENDIENTE: 'Pendiente',
+  HECHA: 'Hecha',
+  NO_REALIZADA: 'No se hizo',
 };

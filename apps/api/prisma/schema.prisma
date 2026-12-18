@@ -57,6 +57,8 @@ model User {
   refreshTokens       RefreshToken[]
   passwordResetTokens PasswordResetToken[]
   forkliftTasks       ForkliftTask[]
+  routinePlans        RoutinePlan[]
+  routineTasks        RoutineTask[]
 
   @@index([role])
 }
@@ -654,6 +656,8 @@ enum AssetCategory {
   CUARTO_FRIO
   BASCULA
   MUELLE
+  PUERTA_MUELLE
+  ESTANTERIA
   INFRAESTRUCTURA
   OTRO
 }
@@ -678,6 +682,7 @@ model Asset {
   maintenances  Maintenance[]
   preOpChecks   PreOpCheck[]
   forkliftTasks ForkliftTask[]
+  routinePlans  RoutinePlan[]
 
   @@index([category])
 }
@@ -1037,6 +1042,7 @@ model Photo {
   maintenanceId       String?
   preOpCheckId        String?
   returnId            String?
+  routineTaskId       String?
   createdById         String?
   createdAt           DateTime @default(now())
 
@@ -1047,6 +1053,7 @@ model Photo {
   maintenance       Maintenance?       @relation(fields: [maintenanceId], references: [id], onDelete: Cascade)
   preOpCheck        PreOpCheck?        @relation(fields: [preOpCheckId], references: [id], onDelete: Cascade)
   returnRecord      ReturnRecord?      @relation(fields: [returnId], references: [id], onDelete: Restrict)
+  routineTask       RoutineTask?       @relation(fields: [routineTaskId], references: [id], onDelete: Cascade)
 
   @@index([receiptId])
   @@index([dispatchId])
@@ -1055,6 +1062,7 @@ model Photo {
   @@index([maintenanceId])
   @@index([preOpCheckId])
   @@index([returnId])
+  @@index([routineTaskId])
 }
 
 // ============================================================
@@ -1118,4 +1126,93 @@ model ForkliftTask {
   @@index([status])
   @@index([assignedToId, status])
   @@index([finishedAt])
+}
+
+// ============================================================
+// Cronograma del CEDI: aseo y preventivos que se repiten
+// (cuartos fríos, estanterías, puertas de muelle...).
+// El plan dice qué, dónde, cada cuánto y quién; Tower crea cada fecha.
+// ============================================================
+
+enum RoutineKind {
+  ASEO
+  PREVENTIVO
+}
+
+enum RoutineFrequency {
+  DIARIA
+  SEMANAL
+  MENSUAL
+}
+
+enum RoutineTaskStatus {
+  PENDIENTE
+  HECHA
+  NO_REALIZADA
+}
+
+model RoutinePlan {
+  id           String      @id @default(cuid())
+  code         String      @unique // CR-0001
+  kind         RoutineKind
+  name         String // "Aseo cuarto congelado"
+  area         String // "Cuarto congelado", "Muelle 2"
+  assetId      String?
+  instructions String?
+
+  frequency RoutineFrequency
+  every     Int              @default(1) // cada N días / semanas / meses
+  weekdays  Int[]            @default([]) // SEMANAL: 1 = lunes … 7 = domingo
+  startDate DateTime         @db.Date // MENSUAL: se repite el mismo día del mes
+
+  responsibleId String
+  team          String[] @default([]) // quienes hacen el aseo con el responsable
+  isActive      Boolean  @default(true)
+
+  // Hasta qué día ya se crearon las tareas.
+  generatedUntil DateTime? @db.Date
+
+  createdById String?
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  asset       Asset?        @relation(fields: [assetId], references: [id])
+  responsible User          @relation(fields: [responsibleId], references: [id])
+  tasks       RoutineTask[]
+
+  @@index([isActive])
+}
+
+// Cada fecha del cronograma. Solo el responsable la marca hecha.
+model RoutineTask {
+  id      String            @id @default(cuid())
+  planId  String
+  dueDate DateTime          @db.Date
+  status  RoutineTaskStatus @default(PENDIENTE)
+
+  responsibleId String
+  team          String[] @default([])
+
+  doneAt       DateTime?
+  doneById     String?
+  doneBy       String?
+  notes        String?
+  providerName String? // preventivo hecho por un técnico externo
+  cost         Decimal?  @db.Decimal(12, 2)
+
+  skippedAt  DateTime?
+  skippedBy  String?
+  skipReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  plan        RoutinePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  responsible User        @relation(fields: [responsibleId], references: [id])
+  photos      Photo[]
+
+  @@unique([planId, dueDate])
+  @@index([dueDate, status])
+  @@index([responsibleId, status])
 }

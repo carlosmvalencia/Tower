@@ -1,6 +1,7 @@
 import { useAuthStore } from '../lib/auth-store';
 import { useCan } from '../lib/modules';
 import { LateReturnsBanner } from '../components/LateReturns';
+import { MyRoutinesBanner } from '../components/MyRoutinesBanner';
 import { ModuleList } from '../components/ModuleList';
 import { PageHeader } from '../components/PageHeader';
 import { DashboardPage } from './Dashboard';
@@ -13,6 +14,7 @@ export function HomePage() {
     return (
       <>
         <LateReturnsBanner />
+        <MyRoutinesBanner />
         <DashboardPage />
       </>
     );
@@ -21,6 +23,7 @@ export function HomePage() {
     <div className="max-w-xl">
       <PageHeader title={`Hola, ${name}`} subtitle="¿Qué vas a hacer?" />
       <LateReturnsBanner />
+        <MyRoutinesBanner />
       <ModuleList />
     </div>
   );

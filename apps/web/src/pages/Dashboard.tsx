@@ -362,6 +362,8 @@ function NowPanel({ data }: { data: DashboardNow }) {
     },
     ...unfit.map((f) => ({ module: 'MAINTENANCE' as const, to: `/maintenance/checks/${f.check!.id}`, alert: true, text: `${f.name}: NO APTO en el chequeo de hoy` })),
     { module: 'MAINTENANCE' as const, to: '/maintenance/checks/new', alert: true, text: unchecked.length > 0 ? `Sin chequeo preoperativo hoy: ${unchecked.map((f) => f.name).join(', ')}` : '' },
+    { module: 'MAINTENANCE' as const, to: '/maintenance/schedule', alert: true, text: data.routines?.overdue ? `${n(data.routines.overdue)} ${plural(data.routines.overdue, 'tarea atrasada', 'tareas atrasadas')} de aseo o preventivo` : '' },
+    { module: 'MAINTENANCE' as const, to: '/maintenance/schedule', alert: false, text: data.routines?.dueToday ? `${n(data.routines.dueToday)} ${plural(data.routines.dueToday, 'tarea', 'tareas')} de aseo o preventivo para hoy` : '' },
     { module: 'MAINTENANCE' as const, to: '/maintenance', alert: true, text: data.maintenanceOverdue > 0 ? `${n(data.maintenanceOverdue)} ${plural(data.maintenanceOverdue, 'mantenimiento vencido', 'mantenimientos vencidos')}` : '' },
   ].filter((i) => i.text);
 
