@@ -123,7 +123,7 @@ export class DashboardService {
     const todayRange = localDayRange(today);
     const day = { gte: todayRange.from, lt: todayRange.to };
 
-    const [occupancy, appointments, crossDocks, openReturns, oldReturns, overdue, forklifts, expiry, expected, lateExpected, withoutReport, toRedispatch] =
+    const [occupancy, appointments, crossDocks, openReturns, oldReturns, overdue, forklifts, expiry, expected, lateExpected, withoutReport, toRedispatch, forkliftTasks] =
       await Promise.all([
         this.storageControl.occupancy(today, today),
         this.prisma.dockAppointment.groupBy({ by: ['status'], where: { startAt: day }, _count: { _all: true } }),
@@ -163,6 +163,11 @@ export class DashboardService {
         }),
         this.prisma.crossDockReceipt.count({ where: WITHOUT_REPORT }),
         this.prisma.returnRecord.count({ where: { status: ReturnStatus.LISTO_REDESPACHO } }),
+        this.prisma.forkliftTask.groupBy({
+          by: ['status', 'urgent'],
+          where: { status: { in: ['PENDIENTE', 'EN_CURSO'] } },
+          _count: { _all: true },
+        }),
       ]);
 
     const count = (s: AppointmentStatus) => appointments.find((a) => a.status === s)?._count._all ?? 0;
@@ -186,6 +191,11 @@ export class DashboardService {
       // late: salieron en un rutero de días anteriores y bodega aún no las recibe
       returns: { open: openReturns, olderThan7Days: oldReturns, expected, late: lateExpected, toRedispatch },
       maintenanceOverdue: overdue,
+      forkliftTasks: {
+        pending: forkliftTasks.filter((t) => t.status === 'PENDIENTE').reduce((s, t) => s + t._count._all, 0),
+        urgent: forkliftTasks.filter((t) => t.status === 'PENDIENTE' && t.urgent).reduce((s, t) => s + t._count._all, 0),
+        inProgress: forkliftTasks.filter((t) => t.status === 'EN_CURSO').reduce((s, t) => s + t._count._all, 0),
+      },
       forklifts: forklifts.map((f) => ({
         id: f.id,
         name: f.name,

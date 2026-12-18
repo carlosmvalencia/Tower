@@ -16,7 +16,8 @@ export type SystemModule =
   | 'CUSTOMERS'
   | 'PRODUCTS'
   | 'IMPORT'
-  | 'SETTINGS';
+  | 'SETTINGS'
+  | 'FORKLIFT_TASKS';
 
 export interface User {
   id: string;
@@ -732,6 +733,7 @@ export interface DashboardNow {
   crossDock: { open: number; boxesPending: number; withoutReport?: number };
   returns: { open: number; olderThan7Days: number; expected?: number; late?: number; toRedispatch?: number };
   maintenanceOverdue: number;
+  forkliftTasks?: { pending: number; urgent: number; inProgress: number };
   forklifts: { id: string; name: string; check: { id: string; status: CheckStatus } | null }[];
   expiry: { expired: number; soon: number };
 }
@@ -800,6 +802,53 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: 'Administrador',
   SUPERVISOR: 'Supervisor',
   OPERARIO: 'Operario',
+};
+
+// ---------- Tareas de montacargas ----------
+
+export type ForkliftTaskType = 'MOVER_POSICION' | 'BAJAR_A_PISO' | 'SUBIR_A_POSICION';
+export type ForkliftTaskStatus = 'PENDIENTE' | 'EN_CURSO' | 'TERMINADA' | 'CANCELADA';
+
+export interface ForkliftTask {
+  id: string;
+  code: string;
+  type: ForkliftTaskType;
+  status: ForkliftTaskStatus;
+  urgent: boolean;
+  environment: Environment;
+  fromLocation: string;
+  toLocation: string;
+  pallets: number;
+  palletCode?: string | null;
+  customerId?: string | null;
+  customer?: CustomerOption | null;
+  description?: string | null;
+  notes?: string | null;
+  assignedToId: string;
+  assignedTo: { id: string; fullName: string };
+  assetId?: string | null;
+  asset?: { id: string; code: string; name: string } | null;
+  createdBy: string;
+  createdAt: string;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  finishNote?: string | null;
+  cancelledAt?: string | null;
+  cancelledBy?: string | null;
+  cancelReason?: string | null;
+}
+
+export const FORKLIFT_TASK_TYPE_LABELS: Record<ForkliftTaskType, string> = {
+  BAJAR_A_PISO: 'Bajar a piso',
+  SUBIR_A_POSICION: 'Subir a posición',
+  MOVER_POSICION: 'Mover de posición',
+};
+
+export const FORKLIFT_TASK_STATUS_LABELS: Record<ForkliftTaskStatus, string> = {
+  PENDIENTE: 'Pendiente',
+  EN_CURSO: 'En curso',
+  TERMINADA: 'Terminada',
+  CANCELADA: 'Cancelada',
 };
 
 export const ENVIRONMENT_LABELS: Record<Environment, string> = {

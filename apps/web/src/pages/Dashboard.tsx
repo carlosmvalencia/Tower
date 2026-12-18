@@ -351,6 +351,15 @@ function NowPanel({ data }: { data: DashboardNow }) {
     },
     { module: 'CROSSDOCK' as const, to: '/crossdock', alert: false, text: crossDock.open > 0 ? `${n(crossDock.boxesPending)} cajas cross-dock por despachar en ${n(crossDock.open)} ${plural(crossDock.open, 'descargue', 'descargues')}` : '' },
     { module: 'CROSSDOCK' as const, to: '/crossdock?filtro=sin-reporte', alert: true, text: crossDock.withoutReport ? `${n(crossDock.withoutReport)} cross-dock sin el reporte PDF para el cliente` : '' },
+    {
+      module: 'FORKLIFT_TASKS' as const,
+      to: '/forklift-tasks',
+      alert: (data.forkliftTasks?.urgent ?? 0) > 0,
+      text: data.forkliftTasks?.pending
+        ? `${n(data.forkliftTasks.pending)} ${plural(data.forkliftTasks.pending, 'tarea', 'tareas')} de montacargas pendientes` +
+          (data.forkliftTasks.urgent ? `, ${n(data.forkliftTasks.urgent)} ${plural(data.forkliftTasks.urgent, 'urgente', 'urgentes')}` : '')
+        : '',
+    },
     ...unfit.map((f) => ({ module: 'MAINTENANCE' as const, to: `/maintenance/checks/${f.check!.id}`, alert: true, text: `${f.name}: NO APTO en el chequeo de hoy` })),
     { module: 'MAINTENANCE' as const, to: '/maintenance/checks/new', alert: true, text: unchecked.length > 0 ? `Sin chequeo preoperativo hoy: ${unchecked.map((f) => f.name).join(', ')}` : '' },
     { module: 'MAINTENANCE' as const, to: '/maintenance', alert: true, text: data.maintenanceOverdue > 0 ? `${n(data.maintenanceOverdue)} ${plural(data.maintenanceOverdue, 'mantenimiento vencido', 'mantenimientos vencidos')}` : '' },

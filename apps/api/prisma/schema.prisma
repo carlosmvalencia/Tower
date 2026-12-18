@@ -33,6 +33,7 @@ enum SystemModule {
   PRODUCTS
   IMPORT
   SETTINGS
+  FORKLIFT_TASKS
 }
 
 model User {
@@ -55,6 +56,7 @@ model User {
 
   refreshTokens       RefreshToken[]
   passwordResetTokens PasswordResetToken[]
+  forkliftTasks       ForkliftTask[]
 
   @@index([role])
 }
@@ -134,6 +136,7 @@ model Customer {
   returns           ReturnRecord[]
   expectedReturns   ExpectedReturn[]
   sandorLinks       SandorCustomerLink[]
+  forkliftTasks     ForkliftTask[]
 }
 
 // Sede del cliente: destino de las salidas de mercancía.
@@ -672,8 +675,9 @@ model Asset {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  maintenances Maintenance[]
-  preOpChecks  PreOpCheck[]
+  maintenances  Maintenance[]
+  preOpChecks   PreOpCheck[]
+  forkliftTasks ForkliftTask[]
 
   @@index([category])
 }
@@ -1051,4 +1055,62 @@ model Photo {
   @@index([maintenanceId])
   @@index([preOpCheckId])
   @@index([returnId])
+}
+
+// ============================================================
+// Tareas de montacargas
+// ============================================================
+
+enum ForkliftTaskType {
+  MOVER_POSICION
+  BAJAR_A_PISO
+  SUBIR_A_POSICION
+}
+
+enum ForkliftTaskStatus {
+  PENDIENTE
+  EN_CURSO
+  TERMINADA
+  CANCELADA
+}
+
+// El supervisor la crea y la asigna; el montacarguista la inicia y la termina.
+model ForkliftTask {
+  id     String             @id @default(cuid())
+  code   String             @unique // TM-00001
+  type   ForkliftTaskType
+  status ForkliftTaskStatus @default(PENDIENTE)
+  urgent Boolean            @default(false)
+
+  environment  Environment // bodega donde se hace
+  fromLocation String // texto libre: posición o "Piso"
+  toLocation   String
+  pallets      Int         @default(1)
+  palletCode   String? // cédula TW-…
+  customerId   String?
+  description  String? // qué se mueve
+  notes        String?
+
+  assignedToId String
+  assetId      String? // montacargas
+  createdById  String?
+  createdBy    String
+
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  finishNote   String? // novedad al terminar
+  cancelledAt  DateTime?
+  cancelledBy  String?
+  cancelReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  assignedTo User      @relation(fields: [assignedToId], references: [id])
+  customer   Customer? @relation(fields: [customerId], references: [id])
+  asset      Asset?    @relation(fields: [assetId], references: [id])
+
+  @@index([status])
+  @@index([assignedToId, status])
+  @@index([finishedAt])
 }

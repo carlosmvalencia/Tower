@@ -4,6 +4,7 @@ import {
   Building2,
   CalendarClock,
   FileUp,
+  Forklift,
   Home,
   Package,
   PackageMinus,
@@ -34,6 +35,7 @@ export const MODULES: ModuleInfo[] = [
   { key: 'DISPATCHES', to: '/dispatches', label: 'Salidas (SM)', short: 'Salidas', icon: PackageMinus },
   { key: 'CROSSDOCK', to: '/crossdock', label: 'Cross-dock', icon: ArrowLeftRight },
   { key: 'RETURNS', to: '/returns', label: 'Devoluciones (DV)', short: 'Devoluciones', icon: Undo2 },
+  { key: 'FORKLIFT_TASKS', to: '/forklift-tasks', label: 'Tareas de montacargas', short: 'Tareas', icon: Forklift },
   { key: 'STORAGE', to: '/storage', label: 'Almacenaje', icon: Warehouse },
   { key: 'MAINTENANCE', to: '/maintenance', label: 'Mantenimiento', short: 'Mantenim.', icon: Wrench },
   { key: 'INVENTORY', to: '/inventory', label: 'Inventario', icon: Boxes },
@@ -45,7 +47,7 @@ export const MODULES: ModuleInfo[] = [
 ];
 
 /** Para la barra del celular: los primeros que el usuario tenga. */
-export const MOBILE_PRIORITY: SystemModule[] = ['RECEIPTS', 'DISPATCHES', 'CROSSDOCK', 'RETURNS', 'APPOINTMENTS', 'MAINTENANCE'];
+export const MOBILE_PRIORITY: SystemModule[] = ['RECEIPTS', 'DISPATCHES', 'CROSSDOCK', 'RETURNS', 'APPOINTMENTS', 'MAINTENANCE', 'FORKLIFT_TASKS'];
 
 /** Solo decide qué se muestra; quien protege los datos es la API. */
 export function canAccess(user: User | null, module: SystemModule): boolean {

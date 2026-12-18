@@ -34,6 +34,7 @@ import { ReturnNewPage } from './pages/ReturnNew';
 import { ReturnDetailPage } from './pages/ReturnDetail';
 import { StorageRatesPage } from './pages/StorageRates';
 import { MorePage } from './pages/More';
+import { ForkliftTasksPage } from './pages/ForkliftTasks';
 import { ProtectedLayout } from './components/ProtectedLayout';
 import { useAuthStore } from './lib/auth-store';
 import { useCan } from './lib/modules';
@@ -125,6 +126,9 @@ export default function App() {
         </Route>
         <Route element={<ModuleOnly module="IMPORT" />}>
           <Route path="/import" element={<ImportPage />} />
+        </Route>
+        <Route element={<ModuleOnly module="FORKLIFT_TASKS" />}>
+          <Route path="/forklift-tasks" element={<ForkliftTasksPage />} />
         </Route>
         <Route path="/more" element={<MorePage />} />
         <Route
