@@ -43,6 +43,7 @@ function minutes(from: string, to: string | number = Date.now()): string {
 export function ForkliftTasksPage() {
   const user = useAuthStore((s) => s.user);
   const isSupervisor = user?.role === 'ADMIN' || user?.role === 'SUPERVISOR';
+  const isAdmin = user?.role === 'ADMIN';
   const [tab, setTab] = useState<Tab>(isSupervisor ? 'open' : 'mine');
   const [date, setDate] = useState(today());
   const [editing, setEditing] = useState<ForkliftTask | 'new' | null>(null);
@@ -78,6 +79,14 @@ export function ForkliftTasksPage() {
       refresh();
     },
     onError: (e) => setActionError(apiError(e, 'No se pudo iniciar la tarea')),
+  });
+  const remove = useMutation({
+    mutationFn: async (t: ForkliftTask) => api.delete(`/forklift-tasks/${t.id}`),
+    onSuccess: () => {
+      setActionError(null);
+      refresh();
+    },
+    onError: (e) => setActionError(apiError(e, 'No se pudo eliminar la tarea')),
   });
 
   const tabs: [Tab, string][] = [
@@ -138,7 +147,8 @@ export function ForkliftTasksPage() {
 
       <div className="space-y-3">
         {data?.map((t) => {
-          const canWork = isSupervisor || t.assignedToId === user?.id;
+          // Solo el asignado inicia y termina: así queda su usuario en el registro.
+          const canWork = t.assignedToId === user?.id;
           const open = t.status === 'PENDIENTE' || t.status === 'EN_CURSO';
           // Una a la vez por persona: la API lo exige; aquí se explica antes de intentarlo.
           const busyWith = data.find((x) => x.status === 'EN_CURSO' && x.assignedToId === t.assignedToId && x.id !== t.id);
@@ -190,11 +200,13 @@ export function ForkliftTasksPage() {
               <div className="text-sm mt-1">
                 {t.status === 'PENDIENTE' && <span className="text-amber-800">Esperando hace {minutes(t.createdAt)}</span>}
                 {t.status === 'EN_CURSO' && t.startedAt && (
-                  <span className="text-brand-700">En curso hace {minutes(t.startedAt)} (inició {time(t.startedAt)})</span>
+                  <span className="text-brand-700">
+                    En curso hace {minutes(t.startedAt)} (inició {t.startedBy ?? t.assignedTo.fullName} a las {time(t.startedAt)})
+                  </span>
                 )}
                 {t.status === 'TERMINADA' && t.startedAt && t.finishedAt && (
                   <span className="text-green-800">
-                    Terminó a las {time(t.finishedAt)} · tomó {minutes(t.startedAt, t.finishedAt)} · esperó{' '}
+                    Terminó {t.finishedBy ?? t.assignedTo.fullName} a las {time(t.finishedAt)} · tomó {minutes(t.startedAt, t.finishedAt)} · esperó{' '}
                     {minutes(t.createdAt, t.startedAt)}
                   </span>
                 )}
@@ -207,7 +219,7 @@ export function ForkliftTasksPage() {
               </div>
               {t.finishNote && <div className="text-sm text-slate-700 mt-1">Novedad: {t.finishNote}</div>}
 
-              {open && (canWork || isSupervisor) && (
+              {((open && (canWork || isSupervisor)) || isAdmin) && (
                 <div className="flex flex-wrap gap-2 mt-3">
                   {canWork && t.status === 'PENDIENTE' && busyWith && (
                     <span className="text-sm text-slate-600 self-center flex-1">Primero termina {busyWith.code}</span>
@@ -226,7 +238,7 @@ export function ForkliftTasksPage() {
                       Terminar
                     </button>
                   )}
-                  {isSupervisor && (
+                  {isSupervisor && open && (
                     <>
                       <button className="btn-secondary" onClick={() => setEditing(t)}>
                         Editar
@@ -235,6 +247,19 @@ export function ForkliftTasksPage() {
                         Cancelar
                       </button>
                     </>
+                  )}
+                  {isAdmin && (
+                    <button
+                      className="btn-secondary text-red-700"
+                      disabled={remove.isPending}
+                      onClick={() => {
+                        if (window.confirm(`¿Eliminar la tarea ${t.code}? Se borra del todo y no queda en el historial.`)) {
+                          remove.mutate(t);
+                        }
+                      }}
+                    >
+                      Eliminar
+                    </button>
                   )}
                 </div>
               )}

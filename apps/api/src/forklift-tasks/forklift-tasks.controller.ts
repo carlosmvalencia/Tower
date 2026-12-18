@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -56,7 +56,7 @@ export class ForkliftTasksController {
     return this.tasks.update(id, dto);
   }
 
-  // Quién puede iniciar o terminar lo decide el servicio (el asignado o un supervisor).
+  // Solo el montacarguista asignado inicia y termina: lo valida el servicio.
   @Post(':id/start')
   start(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.tasks.start(id, user);
@@ -65,6 +65,12 @@ export class ForkliftTasksController {
   @Post(':id/finish')
   finish(@Param('id') id: string, @Body() dto: FinishForkliftTaskDto, @CurrentUser() user: AuthenticatedUser) {
     return this.tasks.finish(id, dto, user);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.tasks.remove(id);
   }
 
   @Roles(UserRole.ADMIN, UserRole.SUPERVISOR)

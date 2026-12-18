@@ -831,7 +831,9 @@ export interface ForkliftTask {
   createdBy: string;
   createdAt: string;
   startedAt?: string | null;
+  startedBy?: string | null;
   finishedAt?: string | null;
+  finishedBy?: string | null;
   finishNote?: string | null;
   cancelledAt?: string | null;
   cancelledBy?: string | null;

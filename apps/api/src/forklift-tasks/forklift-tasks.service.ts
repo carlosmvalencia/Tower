@@ -116,21 +116,39 @@ export class ForkliftTasksService {
 
   async start(id: string, user: AuthenticatedUser) {
     const task = await this.findById(id);
-    this.assertCanWork(task.assignedToId, user);
+    assertAssignee(task.assignedToId, user, 'iniciar');
     if (task.status !== S.PENDIENTE) throw new BadRequestException('Solo se inicia una tarea pendiente');
     const busy = await this.prisma.forkliftTask.findFirst({
       where: { assignedToId: task.assignedToId, status: S.EN_CURSO },
       select: { code: true },
     });
     if (busy) throw new BadRequestException(`Primero termina la tarea ${busy.code}`);
-    return this.move(id, S.PENDIENTE, { status: S.EN_CURSO, startedAt: new Date() });
+    return this.move(id, S.PENDIENTE, {
+      status: S.EN_CURSO,
+      startedAt: new Date(),
+      startedById: user.id,
+      startedBy: await this.userName(user),
+    });
   }
 
   async finish(id: string, dto: FinishForkliftTaskDto, user: AuthenticatedUser) {
     const task = await this.findById(id);
-    this.assertCanWork(task.assignedToId, user);
+    assertAssignee(task.assignedToId, user, 'terminar');
     if (task.status !== S.EN_CURSO) throw new BadRequestException('Primero inicia la tarea');
-    return this.move(id, S.EN_CURSO, { status: S.TERMINADA, finishedAt: new Date(), finishNote: dto.note || null });
+    return this.move(id, S.EN_CURSO, {
+      status: S.TERMINADA,
+      finishedAt: new Date(),
+      finishedById: user.id,
+      finishedBy: await this.userName(user),
+      finishNote: dto.note || null,
+    });
+  }
+
+  /** Borra la tarea del todo (solo el administrador; lo controla la ruta). */
+  async remove(id: string) {
+    await this.findById(id);
+    await this.prisma.forkliftTask.delete({ where: { id } });
+    return { ok: true };
   }
 
   async cancel(id: string, reason: string, user: AuthenticatedUser) {
@@ -153,13 +171,6 @@ export class ForkliftTasksService {
     return this.findById(id);
   }
 
-  /** La hace quien la tiene asignada; un supervisor o administrador puede marcarla por él. */
-  private assertCanWork(assignedToId: string, user: AuthenticatedUser) {
-    if (user.id !== assignedToId && user.role === UserRole.OPERARIO) {
-      throw new ForbiddenException('Esta tarea está asignada a otra persona');
-    }
-  }
-
   private async validate(dto: UpdateForkliftTaskDto) {
     if (dto.assignedToId && !(await this.prisma.user.count({ where: { ...OPERATOR, id: dto.assignedToId } }))) {
       throw new BadRequestException('Esa persona no está activa o no tiene habilitadas las tareas de montacargas');
@@ -175,6 +186,13 @@ export class ForkliftTasksService {
   private async userName(user: AuthenticatedUser): Promise<string> {
     const found = await this.prisma.user.findUnique({ where: { id: user.id }, select: { fullName: true } });
     return found?.fullName ?? user.email;
+  }
+}
+
+/** Inicia y termina solo el montacarguista asignado: así queda su usuario en el registro. */
+function assertAssignee(assignedToId: string, user: AuthenticatedUser, action: string) {
+  if (user.id !== assignedToId) {
+    throw new ForbiddenException(`Solo el montacarguista asignado puede ${action} esta tarea. Si no está, reasígnala`);
   }
 }
 

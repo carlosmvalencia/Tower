@@ -1096,8 +1096,13 @@ model ForkliftTask {
   createdById  String?
   createdBy    String
 
+  // Quién la inició y la terminó (siempre el montacarguista asignado)
   startedAt    DateTime?
+  startedById  String?
+  startedBy    String?
   finishedAt   DateTime?
+  finishedById String?
+  finishedBy   String?
   finishNote   String? // novedad al terminar
   cancelledAt  DateTime?
   cancelledBy  String?
