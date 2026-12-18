@@ -1,4 +1,4 @@
-export type UserRole = 'ADMIN' | 'SUPERVISOR' | 'OPERARIO';
+export type UserRole = 'ADMIN' | 'SUPERVISOR' | 'OPERARIO' | 'CLIENTE';
 
 export type Environment = 'FROZEN' | 'REFRIGERATED' | 'DRY';
 
@@ -28,6 +28,9 @@ export interface User {
   /** Falta en sesiones guardadas antes de que existieran los permisos. */
   modules?: SystemModule[];
   mustChangePassword?: boolean;
+  /** Solo CLIENTE: la empresa cuyo inventario consulta. */
+  customerId?: string | null;
+  customer?: { id: string; name: string } | null;
   passwordResetRequestedAt?: string | null;
 }
 
@@ -807,6 +810,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: 'Administrador',
   SUPERVISOR: 'Supervisor',
   OPERARIO: 'Operario',
+  CLIENTE: 'Cliente (solo consulta)',
 };
 
 // ---------- Tareas de montacargas ----------
@@ -929,3 +933,11 @@ export const ROUTINE_TASK_STATUS_LABELS: Record<RoutineTaskStatus, string> = {
   HECHA: 'Hecha',
   NO_REALIZADA: 'No se hizo',
 };
+
+// ---------- Portal de clientes ----------
+
+export interface PortalStockRow {
+  product: { id: string; code: string; name: string; environment: Environment; unit: string };
+  total: number;
+  lots: { lotCode: string; expiryDate: string | null; available: number }[];
+}

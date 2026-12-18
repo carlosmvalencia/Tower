@@ -15,6 +15,8 @@ enum UserRole {
   ADMIN
   SUPERVISOR
   OPERARIO
+  // Usuario de un cliente: solo consulta el inventario de su empresa.
+  CLIENTE
 }
 
 // Módulos de Tower que se habilitan por usuario. El ADMIN los tiene todos.
@@ -44,6 +46,8 @@ model User {
   role         UserRole       @default(OPERARIO)
   isActive     Boolean        @default(true)
   modules      SystemModule[] @default([])
+  // Solo para CLIENTE: la empresa cuyo inventario puede consultar.
+  customerId   String?
 
   // La clave la puso otra persona (administrador): debe cambiarla al entrar.
   mustChangePassword       Boolean   @default(false)
@@ -59,8 +63,10 @@ model User {
   forkliftTasks       ForkliftTask[]
   routinePlans        RoutinePlan[]
   routineTasks        RoutineTask[]
+  customer            Customer?            @relation(fields: [customerId], references: [id])
 
   @@index([role])
+  @@index([customerId])
 }
 
 // Enlace de "Olvidé mi contraseña": un solo uso y vence a los 30 minutos.
@@ -139,6 +145,7 @@ model Customer {
   expectedReturns   ExpectedReturn[]
   sandorLinks       SandorCustomerLink[]
   forkliftTasks     ForkliftTask[]
+  users             User[]
 }
 
 // Sede del cliente: destino de las salidas de mercancía.

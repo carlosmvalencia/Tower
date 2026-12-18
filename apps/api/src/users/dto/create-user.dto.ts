@@ -29,6 +29,11 @@ export class CreateUserDto {
    * Si no se especifica, el backend genera una contraseña temporal aleatoria
    * y la devuelve UNA SOLA VEZ en la respuesta para entregársela al usuario.
    */
+  @ApiPropertyOptional({ description: 'Solo rol CLIENTE: la empresa cuyo inventario consulta' })
+  @IsOptional()
+  @IsString()
+  customerId?: string | null;
+
   @ApiPropertyOptional({ minLength: 8 })
   @IsOptional()
   @IsString()

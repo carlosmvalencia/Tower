@@ -22,12 +22,12 @@ const routes = controllers.flatMap((c) =>
     .map((m) => ({ id: `${c.name}.${m}`, controller: c, handler: c.prototype[m] })),
 );
 
-function access(id: string, role: UserRole, modules: SystemModule[]) {
+function access(id: string, role: UserRole, modules: SystemModule[], customerId: string | null = null) {
   const route = routes.find((r) => r.id === id)!;
   const context = {
     getHandler: () => route.handler,
     getClass: () => route.controller,
-    switchToHttp: () => ({ getRequest: () => ({ user: { id: 'u', email: 'e', role, modules } }) }),
+    switchToHttp: () => ({ getRequest: () => ({ user: { id: 'u', email: 'e', role, modules, customerId } }) }),
   } as unknown as ExecutionContext;
   return () => new RolesGuard(new Reflector()).canActivate(context);
 }
@@ -83,6 +83,27 @@ describe('permisos por módulo', () => {
       expect(access(id, UserRole.SUPERVISOR, all)).toThrow('rol');
       expect(access(id, UserRole.OPERARIO, all)).toThrow('rol');
     }
+  });
+
+  const portal = ['PortalController.me', 'PortalController.inventory', 'PortalController.export', 'UsersController.me'];
+
+  it('el usuario de un cliente solo entra al portal', () => {
+    const withoutGuard = ['AuthController', 'HealthController', 'SandorIntegrationController'];
+    for (const id of portal) expect(access(id, UserRole.CLIENTE, [], 'c1')()).toBe(true);
+    const others = routes.filter((r) => !portal.includes(r.id) && !withoutGuard.includes(r.controller.name));
+    expect(others.length).toBeGreaterThan(90);
+    // Aunque por error tuviera módulos, no le sirven.
+    for (const r of others) expect(access(r.id, UserRole.CLIENTE, Object.values(SystemModule), 'c1')).toThrow('inventario de tu empresa');
+  });
+
+  it('un usuario de cliente sin cliente asignado no entra ni al portal', () => {
+    expect(access('PortalController.inventory', UserRole.CLIENTE, [], null)).toThrow(ForbiddenException);
+  });
+
+  it('los usuarios internos no usan el portal (tienen Inventario)', () => {
+    const all = Object.values(SystemModule);
+    expect(access('PortalController.inventory', UserRole.SUPERVISOR, all)).toThrow('rol');
+    expect(access('PortalController.inventory', UserRole.OPERARIO, all)).toThrow('rol');
   });
 
   it('el ADMIN entra a todo aunque no tenga módulos', () => {

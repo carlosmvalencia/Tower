@@ -23,6 +23,7 @@ import { ReturnsModule } from './returns/returns.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { MailModule } from './mail/mail.module';
 import { SandorModule } from './sandor/sandor.module';
+import { PortalModule } from './portal/portal.module';
 import { HealthController } from './health.controller';
 
 const staticModules =
@@ -61,6 +62,7 @@ const staticModules =
     ReturnsModule,
     SandorModule,
     DashboardModule,
+    PortalModule,
   ],
   controllers: [HealthController],
 })

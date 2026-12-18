@@ -70,7 +70,7 @@ export class StockService {
    * Saldos por producto (con filtros). Devuelve productos con existencias
    * o movimientos, su total disponible y el detalle por lote.
    */
-  async summary(filters: { customerId?: string; environment?: string; q?: string }) {
+  async summary(filters: { customerId?: string; environment?: string; q?: string }, take = 300) {
     const where: Prisma.ProductWhereInput = {
       moves: { some: {} },
       ...(filters.customerId ? { customerId: filters.customerId } : {}),
@@ -89,7 +89,7 @@ export class StockService {
       where,
       include: { customer: { select: { id: true, code: true, name: true } } },
       orderBy: [{ customer: { name: 'asc' } }, { name: 'asc' }],
-      take: 300,
+      take,
     });
 
     const result = [];

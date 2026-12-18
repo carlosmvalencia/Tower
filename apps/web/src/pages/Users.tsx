@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Plus, Pencil, KeyRound } from 'lucide-react';
 import { api } from '../lib/api';
 import { apiError } from '../lib/errors';
 import { MODULES } from '../lib/modules';
-import { ROLE_LABELS, type Paginated, type SystemModule, type User, type UserRole } from '../lib/types';
+import { ROLE_LABELS, type CustomerOption, type Paginated, type SystemModule, type User, type UserRole } from '../lib/types';
 import { useAuthStore } from '../lib/auth-store';
 import { PageHeader } from '../components/PageHeader';
 import { Modal } from '../components/Modal';
@@ -18,6 +18,7 @@ interface FormValues {
   password: string;
   isActive: boolean;
   modules: SystemModule[];
+  customerId: string;
 }
 
 const emptyForm: FormValues = {
@@ -27,9 +28,17 @@ const emptyForm: FormValues = {
   password: '',
   isActive: true,
   modules: [],
+  customerId: '',
 };
 
-const ROLES: UserRole[] = ['ADMIN', 'SUPERVISOR', 'OPERARIO'];
+const ROLES: UserRole[] = ['ADMIN', 'SUPERVISOR', 'OPERARIO', 'CLIENTE'];
+
+/** Lo que se manda según el rol: el cliente va con su empresa y sin módulos. */
+function access_(values: FormValues) {
+  if (values.role === 'ADMIN') return {};
+  if (values.role === 'CLIENTE') return { customerId: values.customerId };
+  return { modules: values.modules };
+}
 
 export function UsersPage() {
   const queryClient = useQueryClient();
@@ -48,10 +57,19 @@ export function UsersPage() {
       (await api.get<Paginated<User>>('/users', { params: { page, pageSize: 20, q: q || undefined } })).data,
   });
 
-  const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, reset, watch, setValue, getValues, formState: { errors } } = useForm<FormValues>({
     defaultValues: emptyForm,
   });
   const role = watch('role');
+  const customers = useQuery({
+    queryKey: ['customers', 'options'],
+    enabled: modalOpen && role === 'CLIENTE',
+    queryFn: async () => (await api.get<CustomerOption[]>('/customers/options')).data,
+  });
+  // El <select> se pinta antes de tener opciones: al llegar, se vuelve a fijar el valor.
+  useEffect(() => {
+    if (customers.data) setValue('customerId', getValues('customerId'));
+  }, [customers.data, setValue, getValues]);
   const selected = watch('modules');
 
   const openCreate = () => {
@@ -70,6 +88,7 @@ export function UsersPage() {
       password: '',
       isActive: u.isActive,
       modules: u.role === 'ADMIN' ? [] : (u.modules ?? []),
+      customerId: u.customerId ?? '',
     });
     setFormError(null);
     setModalOpen(true);
@@ -82,7 +101,7 @@ export function UsersPage() {
           email: values.email.trim(),
           fullName: values.fullName.trim(),
           role: values.role,
-          ...(values.role !== 'ADMIN' ? { modules: values.modules } : {}),
+          ...access_(values),
           isActive: values.isActive,
           ...(values.password ? { password: values.password } : {}),
         };
@@ -92,7 +111,7 @@ export function UsersPage() {
         email: values.email.trim(),
         fullName: values.fullName.trim(),
         role: values.role,
-        ...(values.role !== 'ADMIN' ? { modules: values.modules } : {}),
+        ...access_(values),
         ...(values.password ? { password: values.password } : {}),
       };
       return (await api.post<{ user: User; temporaryPassword: string | null }>('/users', payload)).data;
@@ -124,12 +143,13 @@ export function UsersPage() {
   };
 
   const access = (u: User) => {
+    if (u.role === 'CLIENTE') return `Solo consulta el inventario de ${u.customer?.name ?? '—'}`;
     if (u.role === 'ADMIN' || !u.modules || u.modules.length === MODULES.length) return 'Todos los módulos';
     return MODULES.filter((m) => u.modules!.includes(m.key)).map((m) => m.label).join(', ') || 'Ninguno';
   };
 
   const roleBadge = (role: UserRole) =>
-    role === 'ADMIN' ? 'badge-blue' : role === 'SUPERVISOR' ? 'badge-cyan' : 'badge-gray';
+    role === 'ADMIN' ? 'badge-blue' : role === 'SUPERVISOR' ? 'badge-cyan' : role === 'CLIENTE' ? 'badge-amber' : 'badge-gray';
 
   return (
     <div>
@@ -263,6 +283,29 @@ export function UsersPage() {
           </div>
           {role === 'ADMIN' ? (
             <p className="text-sm text-slate-600">Un administrador tiene acceso a todos los módulos.</p>
+          ) : role === 'CLIENTE' ? (
+            <div>
+              <label className="label" htmlFor="u-customer">Cliente *</label>
+              <select
+                id="u-customer"
+                className="input"
+                {...register('customerId', { validate: (v, f) => f.role !== 'CLIENTE' || !!v || 'Elige el cliente' })}
+              >
+                <option value="">Selecciona…</option>
+                {customers.data?.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+                {editing?.customer && !customers.data?.some((c) => c.id === editing.customer!.id) && (
+                  <option value={editing.customer.id}>{editing.customer.name}</option>
+                )}
+              </select>
+              {errors.customerId && <p className="text-xs text-red-600 mt-1">{errors.customerId.message}</p>}
+              <p className="text-xs text-slate-600 mt-1">
+                Entra a Tower con su correo y solo ve el inventario de esta empresa (saldos por lote y vencimiento, con descarga a Excel). No puede cambiar nada.
+              </p>
+            </div>
           ) : (
             <fieldset>
               <legend className="label">Módulos que puede usar *</legend>
@@ -274,7 +317,7 @@ export function UsersPage() {
                         type="checkbox"
                         value={m.key}
                         {...register('modules', {
-                          validate: (v, f) => f.role === 'ADMIN' || v.length > 0 || 'Marca al menos un módulo',
+                          validate: (v, f) => f.role === 'ADMIN' || f.role === 'CLIENTE' || v.length > 0 || 'Marca al menos un módulo',
                         })}
                       />
                       {m.label}

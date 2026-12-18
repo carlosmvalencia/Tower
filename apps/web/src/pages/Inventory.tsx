@@ -19,7 +19,7 @@ function daysToExpiry(expiryDate?: string | null): number | null {
 }
 
 /** Semáforo de vencimiento: rojo vencido/≤7 días, ámbar ≤30, verde el resto. */
-function ExpiryBadge({ expiryDate }: { expiryDate?: string | null }) {
+export function ExpiryBadge({ expiryDate }: { expiryDate?: string | null }) {
   const days = daysToExpiry(expiryDate);
   if (days == null) return <span className="badge-gray">Sin vencimiento</span>;
   const label = new Date(expiryDate!).toLocaleDateString('es-CO', { timeZone: 'UTC' });

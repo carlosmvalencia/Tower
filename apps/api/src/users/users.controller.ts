@@ -15,6 +15,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { AnyModule } from '../auth/decorators/modules.decorator';
+import { ClientPortal } from '../auth/decorators/client-portal.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../auth/types';
 import { UsersService } from './users.service';
@@ -31,6 +32,7 @@ export class UsersController {
   constructor(private readonly users: UsersService) {}
 
   @AnyModule()
+  @ClientPortal()
   @Get('me')
   me(@CurrentUser() user: AuthenticatedUser) {
     return this.users.findById(user.id);

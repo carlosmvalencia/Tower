@@ -51,6 +51,7 @@ export class UsersService {
         take: pageSize,
         // Primero quienes esperan que les ayuden con la contraseña
         orderBy: [{ passwordResetRequestedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
+        include: { customer: customerName },
       }),
       this.prisma.user.count({ where }),
     ]);
@@ -59,13 +60,14 @@ export class UsersService {
   }
 
   async findById(id: string): Promise<SafeUser> {
-    const user = await this.prisma.user.findUnique({ where: { id } });
+    const user = await this.prisma.user.findUnique({ where: { id }, include: { customer: customerName } });
     if (!user) throw new NotFoundException('Usuario no encontrado');
     return toSafeUser(user);
   }
 
   async create(dto: CreateUserDto): Promise<CreateUserResult> {
     const modules = effectiveModules(dto.role, dto.modules ?? []);
+    const customerId = await this.customerFor(dto.role, dto.customerId);
     await this.ensureEmailAvailable(dto.email);
     const rounds = Number(this.config.get('BCRYPT_ROUNDS', 10));
 
@@ -83,9 +85,11 @@ export class UsersService {
         fullName: dto.fullName,
         role: dto.role,
         modules,
+        customerId,
         passwordHash,
         mustChangePassword: true,
       },
+      include: { customer: customerName },
     });
 
     return { user: toSafeUser(user), temporaryPassword };
@@ -127,7 +131,7 @@ export class UsersService {
       await this.ensureEmailAvailable(dto.email);
     }
 
-    const data: Prisma.UserUpdateInput = {
+    const data: Prisma.UserUncheckedUpdateInput = {
       email: dto.email,
       fullName: dto.fullName,
       role: dto.role,
@@ -136,13 +140,17 @@ export class UsersService {
     if (dto.modules || dto.role) {
       data.modules = effectiveModules(dto.role ?? existing.role, dto.modules ?? existing.modules);
     }
+    if (dto.role !== undefined || dto.customerId !== undefined) {
+      const customerId = await this.customerFor(dto.role ?? existing.role, dto.customerId === undefined ? existing.customerId : dto.customerId);
+      data.customerId = customerId;
+    }
     if (dto.password) {
       const rounds = Number(this.config.get('BCRYPT_ROUNDS', 10));
       data.passwordHash = await bcrypt.hash(dto.password, rounds);
       data.mustChangePassword = id !== currentUserId;
       data.passwordResetRequestedAt = null;
     }
-    const user = await this.prisma.user.update({ where: { id }, data });
+    const user = await this.prisma.user.update({ where: { id }, data, include: { customer: customerName } });
     // Una clave puesta por otra persona cierra las sesiones que hubiera abiertas.
     if (dto.password && id !== currentUserId) await this.closeSessions(id);
     return toSafeUser(user);
@@ -228,15 +236,29 @@ export class UsersService {
     await this.prisma.passwordResetToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: now } });
   }
 
+  /** Usuario de cliente: debe quedar ligado a un cliente activo. Los internos, a ninguno. */
+  private async customerFor(role: UserRole, customerId?: string | null): Promise<string | null> {
+    if (role !== UserRole.CLIENTE) return null;
+    if (!customerId) throw new BadRequestException('Elige el cliente cuyo inventario va a consultar');
+    const customer = await this.prisma.customer.findUnique({ where: { id: customerId }, select: { isActive: true } });
+    if (!customer?.isActive) throw new BadRequestException('El cliente no existe o está inactivo');
+    return customerId;
+  }
+
   private async ensureEmailAvailable(email: string): Promise<void> {
     const exists = await this.prisma.user.findUnique({ where: { email } });
     if (exists) throw new ConflictException('Email ya está en uso');
   }
 }
 
-/** Al ADMIN no se le guardan: los tiene todos. A los demás se les exige al menos uno. */
+const customerName = { select: { id: true, name: true } };
+
+/**
+ * Al ADMIN no se le guardan: los tiene todos. El usuario de cliente no tiene
+ * ninguno (solo ve su inventario). A los demás se les exige al menos uno.
+ */
 function effectiveModules(role: UserRole, modules: SystemModule[]): SystemModule[] {
-  if (role === UserRole.ADMIN) return [];
+  if (role === UserRole.ADMIN || role === UserRole.CLIENTE) return [];
   if (modules.length === 0) throw new BadRequestException('Elige al menos un módulo para este usuario');
   return modules;
 }

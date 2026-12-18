@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { LoginDto } from './dto/login.dto';
 import { Prisma, SystemModule, User, UserRole } from '@prisma/client';
+import { canSignIn } from './client-access';
 
 export interface JwtPayload {
   sub: string;
@@ -20,12 +21,17 @@ export interface AuthTokens {
 }
 
 const RESET_MINUTES = 30;
+/** Intentos fallidos seguidos antes de frenar ese correo un rato (ahora entran clientes de afuera). */
+const MAX_FAILED_LOGINS = 8;
+const LOCK_MS = 15 * 60_000;
 /** Entre un correo y otro al mismo usuario, para que nadie le llene el buzón. */
 const RESET_COOLDOWN_MS = 2 * 60_000;
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
+  /** Correo → intentos fallidos. En memoria: basta para frenar a quien adivina claves. */
+  private readonly failedLogins = new Map<string, { count: number; since: number }>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -35,13 +41,21 @@ export class AuthService {
   ) {}
 
   async login(dto: LoginDto): Promise<AuthTokens & { user: SafeUser }> {
+    const key = dto.email.trim().toLowerCase();
+    const failed = this.failedLogins.get(key);
+    if (failed && Date.now() - failed.since > LOCK_MS) this.failedLogins.delete(key);
+    else if (failed && failed.count >= MAX_FAILED_LOGINS) {
+      throw new UnauthorizedException('Demasiados intentos fallidos. Espera 15 minutos o usa "Olvidé mi contraseña"');
+    }
     const user = await this.findByEmail(dto.email);
-    if (!user || !user.isActive) {
+    const ok = !!user && (await bcrypt.compare(dto.password, user.passwordHash));
+    if (!user || !ok) {
+      this.countFailure(key);
       throw new UnauthorizedException('Credenciales inválidas');
     }
-    const ok = await bcrypt.compare(dto.password, user.passwordHash);
-    if (!ok) {
-      throw new UnauthorizedException('Credenciales inválidas');
+    this.failedLogins.delete(key);
+    if (!(await canSignIn(this.prisma, user))) {
+      throw new UnauthorizedException(user.isActive ? 'El acceso de tu empresa está desactivado' : 'Credenciales inválidas');
     }
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     const tokens = await this.issueTokens(user);
@@ -50,7 +64,7 @@ export class AuthService {
 
   async refresh(userId: string, refreshToken: string): Promise<AuthTokens> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user || !user.isActive) throw new UnauthorizedException();
+    if (!user || !(await canSignIn(this.prisma, user))) throw new UnauthorizedException();
 
     const tokenHash = hashToken(refreshToken);
     const stored = await this.prisma.refreshToken.findUnique({ where: { tokenHash } });
@@ -160,6 +174,16 @@ export class AuthService {
     });
   }
 
+  private countFailure(key: string) {
+    const now = Date.now();
+    // Que el mapa no crezca sin fin con correos inventados.
+    if (this.failedLogins.size > 5000) {
+      for (const [k, v] of this.failedLogins) if (now - v.since > LOCK_MS) this.failedLogins.delete(k);
+    }
+    const current = this.failedLogins.get(key);
+    this.failedLogins.set(key, { count: (current?.count ?? 0) + 1, since: current?.since ?? now });
+  }
+
   /** El teclado del celular suele poner mayúscula inicial o un espacio al final. */
   private async findByEmail(email: string): Promise<User | null> {
     const typed = email.trim();
@@ -197,10 +221,10 @@ export class AuthService {
 
 export type SafeUser = Pick<
   User,
-  'id' | 'email' | 'fullName' | 'role' | 'isActive' | 'modules' | 'mustChangePassword' | 'passwordResetRequestedAt'
->;
+  'id' | 'email' | 'fullName' | 'role' | 'isActive' | 'modules' | 'mustChangePassword' | 'passwordResetRequestedAt' | 'customerId'
+> & { customer?: { id: string; name: string } | null };
 
-export function toSafeUser(user: User): SafeUser {
+export function toSafeUser(user: User & { customer?: { id: string; name: string } | null }): SafeUser {
   return {
     id: user.id,
     email: user.email,
@@ -210,6 +234,8 @@ export function toSafeUser(user: User): SafeUser {
     modules: user.role === UserRole.ADMIN ? Object.values(SystemModule) : user.modules,
     mustChangePassword: user.mustChangePassword,
     passwordResetRequestedAt: user.passwordResetRequestedAt,
+    customerId: user.customerId,
+    ...(user.customer !== undefined ? { customer: user.customer } : {}),
   };
 }
 

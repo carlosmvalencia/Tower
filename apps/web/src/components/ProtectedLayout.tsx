@@ -8,6 +8,7 @@ import { useAuthStore } from '../lib/auth-store';
 import { canAccess, MOBILE_PRIORITY, MODULES } from '../lib/modules';
 import { ROLE_LABELS, type User } from '../lib/types';
 import { LateCount, useLateReturns } from './LateReturns';
+import { PortalLayout } from './PortalLayout';
 
 export function ProtectedLayout() {
   const navigate = useNavigate();
@@ -31,6 +32,8 @@ export function ProtectedLayout() {
 
   if (!accessToken) return <Navigate to="/login" replace />;
   if (user?.mustChangePassword && pathname !== '/account') return <Navigate to="/account" replace />;
+  // El usuario de un cliente solo tiene su inventario y su cuenta.
+  if (user?.role === 'CLIENTE') return <PortalLayout />;
 
   const home = { to: '/', label: 'Inicio', icon: Home };
   const allowed = user?.mustChangePassword

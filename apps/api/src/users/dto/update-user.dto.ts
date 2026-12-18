@@ -33,6 +33,11 @@ export class UpdateUserDto {
   @IsBoolean()
   isActive?: boolean;
 
+  @ApiPropertyOptional({ description: 'Solo rol CLIENTE: la empresa cuyo inventario consulta' })
+  @IsOptional()
+  @IsString()
+  customerId?: string | null;
+
   @ApiPropertyOptional({ minLength: 8 })
   @IsOptional()
   @IsString()
